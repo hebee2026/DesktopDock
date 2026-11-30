@@ -44,25 +44,40 @@ namespace DesktopDock.Views
             var row = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 0, 0, 8),
-                Visibility = Visibility.Collapsed
+                Margin = new Thickness(0, 0, 0, 7),
+                Visibility = Visibility.Collapsed,
+                // 子指标（GPU0/GPU1/DISK）降一档亮度，和主指标拉开层级
+                Opacity = 0.66
             };
 
-            var lbl = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+            var lbl = new TextBlock
+            {
+                Text = label,
+                VerticalAlignment = VerticalAlignment.Center,
+                Width = 44
+            };
 
             var track = new Border
             {
                 Width = 96,
-                Height = 3,
+                Height = 4,
                 Margin = new Thickness(8, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                CornerRadius = new CornerRadius(1)
+                CornerRadius = new CornerRadius(2)
             };
 
-            var fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, Width = 0, CornerRadius = new CornerRadius(1) };
+            var fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, Width = 0, CornerRadius = new CornerRadius(2) };
             track.Child = fill;
 
-            var val = new TextBlock { Text = "--", VerticalAlignment = VerticalAlignment.Center };
+            var val = new TextBlock
+            {
+                Text = "--",
+                VerticalAlignment = VerticalAlignment.Center,
+                Width = 44,
+                TextAlignment = TextAlignment.Right,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontWeight = FontWeights.SemiBold
+            };
 
             row.Children.Add(lbl);
             row.Children.Add(track);
@@ -97,6 +112,15 @@ namespace DesktopDock.Views
         /// </summary>
         private void ApplyPerfSkew(double angleDeg, double offX, double offY)
         {
+            // 顶栏是横排的：这里的倾角和偏移都是为左下角竖排调的，
+            // 横过来再斜会很难看，偏移还会把整条带子推出屏幕
+            if (_s.HudLayout == 1)
+            {
+                angleDeg = 0;
+                offX = 0;
+                offY = 0;
+            }
+
             double ang = Math.Max(-30, Math.Min(30, angleDeg));
 
             var g = new TransformGroup();
@@ -206,13 +230,20 @@ namespace DesktopDock.Views
         /// <summary>字号 / 条宽 / 显隐</summary>
         private void ApplyExtraPerfLayout(double s)
         {
+            bool twoBand = _s.HudLayout == 1;
+
             foreach (PerfRow r in _extraRows)
             {
                 r.Label.FontSize = _s.HudPerfFontSize * s;
                 r.Value.FontSize = _s.HudPerfFontSize * s;
-                r.Track.Width = Math.Max(30, _s.HudPerfBarWidth) * s;
-                r.Track.Height = Math.Max(2, 3 * s);
-                r.Panel.Margin = new Thickness(0, 0, 0, 8);
+
+                // 顶栏横排：条压短、改左右间距，否则六行并排会超出一屏
+                double width = Math.Max(30, _s.HudPerfBarWidth) * s;
+                r.Track.Width = twoBand ? Math.Min(width, 104 * s) : width;
+                r.Track.Height = Math.Max(2, 4 * s);
+                r.Panel.Margin = twoBand
+                    ? new Thickness(0, 0, 40 * s, 0)
+                    : new Thickness(0, 0, 0, 8);
 
                 bool show;
                 switch (r.Id)

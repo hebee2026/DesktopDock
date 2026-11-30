@@ -14,3 +14,5 @@ data/
 Thumbs.db
 desktop.ini
 .DS_Store
+# 自检截图（临时）
+shots/

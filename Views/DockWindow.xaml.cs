@@ -112,6 +112,9 @@ namespace DesktopDock.Views
             ApplySettings(true);
 
             PreviewKeyDown += OnPreviewKeyDown;
+
+            // 面板空白处也有右键菜单（磁贴有自己的，会优先拦下来）
+            Shell.ContextMenu = BuildPanelMenu();
         }
 
         private bool _settingsBuilt;
@@ -319,6 +322,12 @@ namespace DesktopDock.Views
 
             // 默认复制；按住 Shift 改成移动（和资源管理器一致）
             bool move = (e.KeyStates & DragDropKeyStates.ShiftKey) != 0;
+            ImportToDesktop(paths, move);
+        }
+
+        /// <summary>把文件复制/移动到桌面（拖入和右键粘贴都走这里）</summary>
+        private void ImportToDesktop(string[] paths, bool move)
+        {
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
 
             int done = 0, failed = 0;
@@ -354,6 +363,7 @@ namespace DesktopDock.Views
             }
 
             SettingsStore.Log("拖入完成 成功=" + done + " 失败=" + failed);
+            StatusText.Text = failed == 0 ? "已放入桌面 " + done + " 项" : "完成 " + done + " 项，失败 " + failed + " 项";
 
             // 直接重扫一次：只靠文件监听器的去抖要等好几百毫秒，
             // 而且某些情况下（自己的进程写入）监听器不一定立刻回调
@@ -1119,6 +1129,7 @@ namespace DesktopDock.Views
                     };
 
                     item.Tile = tile;
+                    AttachTileMenu(tile);   // 文件夹视图里的条目也给同一套右键菜单
                     _folderTiles.Add(tile);
                     FolderPanel.Children.Add(tile);
 
@@ -1322,7 +1333,10 @@ namespace DesktopDock.Views
 
         // ───────────────────────── 图标右键菜单 ─────────────────────────
 
-        /// <summary>给一个磁贴挂上右键菜单：打开 / 打开所在位置 / 重命名 / 删除到回收站</summary>
+        /// <summary>
+        /// 磁贴右键菜单：和桌面右键对齐（复制 / 剪切 / 复制路径 / 属性 / 以管理员身份运行），
+        /// 再保留原有的打开、定位、重命名、删除到回收站。
+        /// </summary>
         private void AttachTileMenu(ShortcutTile tile)
         {
             var menu = new ContextMenu();
@@ -1335,13 +1349,218 @@ namespace DesktopDock.Views
                 return mi;
             }
 
-            menu.Items.Add(Make("打开", () => Launch(item)));
+            MenuItem open = Make("打开", () => Launch(item));
+            open.FontWeight = FontWeights.SemiBold;
+            menu.Items.Add(open);
+
+            menu.Items.Add(Make("以管理员身份运行", () => LaunchAsAdmin(item)));
+
+            var always = new MenuItem
+            {
+                Header = "始终以管理员身份运行",
+                IsCheckable = true,
+                IsChecked = IsAlwaysElevated(item.Path)
+            };
+            always.Click += (s, e) =>
+            {
+                try { SetAlwaysElevated(item.Path, always.IsChecked); }
+                catch (Exception ex) { SettingsStore.Log("保存提权设置失败: " + ex.Message); }
+            };
+            menu.Items.Add(always);
+
             menu.Items.Add(Make("打开所在位置", () => OpenInExplorer(item.Path)));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Make("复制", () => CopyToClipboard(item, false)));
+            menu.Items.Add(Make("剪切", () => CopyToClipboard(item, true)));
+            menu.Items.Add(Make("复制路径", () => CopyPath(item)));
+            menu.Items.Add(new Separator());
             menu.Items.Add(Make("重命名…", () => RenameItem(item)));
+            menu.Items.Add(Make("属性", () => ShowProperties(item)));
             menu.Items.Add(new Separator());
             menu.Items.Add(Make("删除到回收站", () => DeleteToRecycle(item)));
 
+            DarkMenu.Apply(menu);
             tile.ContextMenu = menu;
+        }
+
+        // ───────────────────────── 面板右键菜单（空白处，像桌面那样） ─────────────────────────
+
+        /// <summary>面板空白处的右键菜单：刷新 / 粘贴 / 新建文件夹 / 桌面图标 / 设置 / 退出</summary>
+        private ContextMenu BuildPanelMenu()
+        {
+            var menu = new ContextMenu();
+
+            MenuItem Make(string header, Action action)
+            {
+                var mi = new MenuItem { Header = header };
+                mi.Click += (s, e) => { try { action(); } catch (Exception ex) { SettingsStore.Log("面板菜单失败: " + ex.Message); } };
+                return mi;
+            }
+
+            menu.Items.Add(Make("刷新", () =>
+            {
+                RefreshShortcuts();
+                StatusText.Text = "已重新扫描 · " + DateTime.Now.ToString("HH:mm:ss");
+            }));
+
+            menu.Items.Add(Make("粘贴到桌面", PasteFromClipboard));
+            menu.Items.Add(Make("新建文件夹", NewFolderOnDesktop));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Make("打开桌面文件夹", OpenDesktopFolder));
+            menu.Items.Add(Make("打开中转站", () => Views.TransitWindow.ShowTransit()));
+
+            var hideIcons = new MenuItem { Header = "隐藏桌面图标", IsCheckable = true, IsChecked = _s.HideDesktopIcons };
+            hideIcons.Click += (s, e) =>
+            {
+                _s.HideDesktopIcons = hideIcons.IsChecked;
+                if (!DesktopIcons.SetVisible(!hideIcons.IsChecked))
+                    StatusText.Text = "切换桌面图标失败（找不到桌面列表视图）";
+            };
+            menu.Items.Add(hideIcons);
+
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Make("设置…", OpenSettings));
+            menu.Items.Add(Make("退出", () => (Application.Current as App)?.RequestQuit()));
+
+            menu.Opened += (s, e) => hideIcons.IsChecked = _s.HideDesktopIcons;
+
+            DarkMenu.Apply(menu);
+            return menu;
+        }
+
+        /// <summary>右键「粘贴到桌面」：读剪贴板里的文件列表，按 Preferred DropEffect 决定复制还是移动</summary>
+        private void PasteFromClipboard()
+        {
+            try
+            {
+                if (!Clipboard.ContainsFileDropList())
+                {
+                    StatusText.Text = "剪贴板里没有文件";
+                    return;
+                }
+
+                var list = Clipboard.GetFileDropList();
+                var paths = new string[list.Count];
+                list.CopyTo(paths, 0);
+
+                ImportToDesktop(paths, ClipboardIsCut());
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "粘贴失败：" + ex.Message;
+                SettingsStore.Log("粘贴失败: " + ex.Message);
+            }
+        }
+
+        /// <summary>资源管理器「剪切」会写 Preferred DropEffect=2，粘贴时要按移动处理</summary>
+        private static bool ClipboardIsCut()
+        {
+            try
+            {
+                IDataObject data = Clipboard.GetDataObject();
+                if (data == null || !data.GetDataPresent("Preferred DropEffect")) return false;
+
+                if (!(data.GetData("Preferred DropEffect") is MemoryStream stream)) return false;
+
+                byte[] buffer = stream.ToArray();
+                return buffer.Length >= 4 && BitConverter.ToInt32(buffer, 0) == 2;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private void NewFolderOnDesktop()
+        {
+            try
+            {
+                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                string target = MakeUnique(Path.Combine(desktop, "新建文件夹"));
+                Directory.CreateDirectory(target);
+                RefreshShortcuts();
+                StatusText.Text = "已新建：" + Path.GetFileName(target);
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "新建失败：" + ex.Message;
+                SettingsStore.Log("新建文件夹失败: " + ex.Message);
+            }
+        }
+
+        private void OpenDesktopFolder()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory))
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("打开桌面失败: " + ex.Message);
+            }
+        }
+
+        private void LaunchAsAdmin(ShortcutItem item)
+        {
+            string message;
+            bool ok = ShellOps.RunAsAdmin(item.Path, out message);
+            if (!ok && !string.IsNullOrEmpty(message)) StatusText.Text = message;
+        }
+
+        private static bool IsAlwaysElevated(string path)
+        {
+            AppSettings s = App.Settings;
+            if (s == null || s.ElevatedPaths == null || string.IsNullOrEmpty(path)) return false;
+            return s.ElevatedPaths.Exists(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void SetAlwaysElevated(string path, bool on)
+        {
+            AppSettings s = App.Settings;
+            if (s == null || string.IsNullOrEmpty(path)) return;
+
+            List<string> list = s.ElevatedPaths;
+            if (on)
+            {
+                if (!list.Exists(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase))) list.Add(path);
+            }
+            else
+            {
+                list.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+            }
+
+            // 换一个新列表实例再赋值：否则 Set() 认为引用没变，不会触发保存
+            s.ElevatedPaths = new List<string>(list);   // 触发 PropertyChanged → 0.5 秒后合并写盘
+            SettingsStore.Log((on ? "始终提权: " : "取消提权: ") + path);
+        }
+
+        private void CopyToClipboard(ShortcutItem item, bool cut)
+        {
+            if (ShellOps.PutFilesOnClipboard(new[] { item.Path }, cut))
+                StatusText.Text = cut ? "已剪切：" + item.DisplayName : "已复制：" + item.DisplayName;
+            else
+                StatusText.Text = "复制失败";
+        }
+
+        private void CopyPath(ShortcutItem item)
+        {
+            try
+            {
+                Clipboard.SetText(item.Path);
+                StatusText.Text = "已复制路径";
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("复制路径失败: " + ex.Message);
+            }
+        }
+
+        private void ShowProperties(ShortcutItem item)
+        {
+            if (!ShellOps.ShowProperties(item.Path)) StatusText.Text = "打不开属性对话框";
         }
 
         private void OpenInExplorer(string path)
@@ -1547,13 +1766,38 @@ namespace DesktopDock.Views
             return found;
         }
 
+        /// <summary>这个目标要不要提权：用户勾过「始终以管理员身份运行」，或它自己声明需要管理员</summary>
+        private static bool ShouldElevate(string path)
+        {
+            AppSettings s = App.Settings;
+            if (s == null) return false;
+            if (IsAlwaysElevated(path)) return true;
+            return s.AutoElevate && ShellOps.DeclaresAdmin(path);
+        }
+
         /// <summary>打开任意文件（快捷方式、exe、文档都走这条）</summary>
         private static bool OpenPath(string path)
         {
+            // 需要管理员的程序先弹 UAC：普通权限硬启会「打得开但用不了」（CPU-Z 这类）
+            if (ShouldElevate(path))
+            {
+                string elevateMessage;
+                if (ShellOps.RunAsAdmin(path, out elevateMessage)) return true;
+
+                SettingsStore.Log("提权启动未完成 " + path + "：" + elevateMessage);
+                if (!string.IsNullOrEmpty(elevateMessage) && elevateMessage.Contains("取消")) return false;
+            }
+
             try
             {
                 Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
                 return true;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 740)
+            {
+                // ERROR_ELEVATION_REQUIRED：系统明确说必须提权，弹 UAC 重试
+                string message;
+                return ShellOps.RunAsAdmin(path, out message);
             }
             catch (Exception ex)
             {

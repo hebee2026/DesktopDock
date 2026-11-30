@@ -4,7 +4,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
+using DesktopDock.Services;
 
 namespace DesktopDock.Views
 {
@@ -45,7 +47,7 @@ namespace DesktopDock.Views
             WindowStyle = WindowStyle.ToolWindow;
             Topmost = true;
             ShowInTaskbar = false;
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            WindowStartupLocation = WindowStartupLocation.Manual;
             Background = new SolidColorBrush(Color.FromRgb(0x16, 0x18, 0x1D));
             Foreground = Brushes.WhiteSmoke;
             AllowsTransparency = false;
@@ -138,6 +140,47 @@ namespace DesktopDock.Views
                 e.Handled = true;
             };
             Drop += OnDrop;
+
+            // 出现在右下角，别挡住屏幕中央正在用的程序
+            Loaded += (s, e) => PlaceBottomRight();
+        }
+
+        /// <summary>
+        /// 贴着「鼠标所在那块屏」的工作区右下角，留 24 DIP 边距。
+        /// 用 SetWindowPos 按物理像素定位，多屏不同缩放也不会跑偏。
+        /// </summary>
+        private void PlaceBottomRight()
+        {
+            try
+            {
+                var cursor = new Native.POINT();
+                Native.GetCursorPos(out cursor);
+                ScreenInfo screen = ScreenInfo.FromPoint(cursor.X, cursor.Y);
+                if (screen.WorkWidth <= 0 || screen.WorkHeight <= 0) screen = ScreenInfo.Primary;
+
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd == IntPtr.Zero) return;
+
+                Native.RECT rect;
+                if (!Native.GetWindowRect(hwnd, out rect)) return;
+
+                int width = rect.Right - rect.Left;
+                int height = rect.Bottom - rect.Top;
+                int margin = (int)Math.Round(24 * screen.Scale);
+
+                int x = screen.WorkRight - width - margin;
+                int y = screen.WorkBottom - height - margin;
+
+                if (x < screen.WorkLeft + margin) x = screen.WorkLeft + margin;
+                if (y < screen.WorkTop + margin) y = screen.WorkTop + margin;
+
+                Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, x, y, 0, 0,
+                    Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("中转站定位失败: " + ex.Message);
+            }
         }
 
         private static Button MakeButton(string text)

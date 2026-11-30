@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -443,6 +444,39 @@ namespace DesktopDock.Models
         {
             get => _widgetMarginTop;
             set => Set(ref _widgetMarginTop, Math.Max(0, Math.Min(4000, value)));
+        }
+
+        private bool _autoElevate = true;
+        private List<string> _elevatedPaths = new List<string>();
+        private LayoutPreset _myLayout;
+        private int _hudLayout;
+
+        /// <summary>HUD 版式：0 = 全部集中在左下角；1 = 性能条搬到屏幕顶部，播放/歌词留在底部</summary>
+        public int HudLayout
+        {
+            get => _hudLayout;
+            set => Set(ref _hudLayout, Math.Max(0, Math.Min(1, value)));
+        }
+
+        /// <summary>用户保存的「我的布局」（整体/各组件的位置与倾角）</summary>
+        public LayoutPreset MyLayout
+        {
+            get => _myLayout;
+            set => Set(ref _myLayout, value);
+        }
+
+        /// <summary>目标程序自己声明需要管理员时，启动就用管理员权限（弹 UAC）</summary>
+        public bool AutoElevate
+        {
+            get => _autoElevate;
+            set => Set(ref _autoElevate, value);
+        }
+
+        /// <summary>右键里勾了「始终以管理员身份运行」的项目（存完整路径）</summary>
+        public List<string> ElevatedPaths
+        {
+            get => _elevatedPaths ?? (_elevatedPaths = new List<string>());
+            set => Set(ref _elevatedPaths, value ?? new List<string>());
         }
 
         private void Set<T>(ref T field, T value, [CallerMemberName] string name = null)

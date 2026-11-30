@@ -65,6 +65,7 @@ namespace DesktopDock.Views
             {
                 SystemMonitor.Sample();
                 UpdatePerf();
+                UpdateBandClock();
 
             // 全屏应用切换分辨率后 HUD 还是旧尺寸，看起来往右偏；收到系统通知就重设
             try { Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s2, e2) => Dispatcher.BeginInvoke(new Action(FitToScreen)); } catch { }
@@ -298,6 +299,88 @@ namespace DesktopDock.Views
             }
         }
 
+        /// <summary>
+        /// 版式 0：性能块在左下角，竖向排列（原来的样子）。
+        /// 版式 1：性能块搬到屏幕顶部横排，播放器和歌词留在底部——就是那种
+        /// “顶部一条状态、底部一条正在播放”的桌面布局。
+        /// </summary>
+        private void ApplyLayoutMode(double s)
+        {
+            bool twoBand = _s.HudLayout == 1;
+
+            // 隔离带跟着「整体大小」一起缩放
+            TopBandBg.Height = 96 * s;
+            TopBandLine.Margin = new Thickness(0, 96 * s, 0, 0);
+            BottomBandBg.Height = 340 * s;
+            BottomBandLine.Margin = new Thickness(0, 0, 0, 340 * s);
+            TopBand.Margin = new Thickness(0, 22 * s, 0, 0);
+
+            if (twoBand)
+            {
+                // 左：2×2 网格（CPU / RAM 一行，GPU / DISK 一行）；右：GPU0 / GPU1 只给百分比
+                PlaceInGrid(CpuBlock, 0, 0, s);
+                PlaceInGrid(RamBlock, 0, 1, s);
+                PlaceInGrid(GpuBlock, 1, 0, s);
+
+                foreach (PerfRow extra in _extraRows)
+                {
+                    if (extra.Id == "disk")
+                    {
+                        PlaceInGrid(extra.Panel, 1, 1, s);
+                        extra.Track.Visibility = Visibility.Visible;
+                    }
+                    else
+                    {
+                        MoveInto(extra.Panel, TopRight);
+                        extra.Panel.Margin = new Thickness(0, 0, 0, 6 * s);
+                        extra.Track.Visibility = Visibility.Collapsed;
+                    }
+                }
+
+                TopBand.Visibility = _s.InfoHudShowPerf ? Visibility.Visible : Visibility.Collapsed;
+                TopBandBg.Visibility = TopBandLine.Visibility = TopBand.Visibility;
+
+                bool bottomNeeded = _s.InfoHudShowMusic || _s.HudShowLyrics || _s.HudShowBeat;
+                BottomBandBg.Visibility = BottomBandLine.Visibility = bottomNeeded ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else
+            {
+                foreach (PerfRow extra in _extraRows)
+                {
+                    MoveInto(extra.Panel, PerfBlock);
+                    extra.Panel.Margin = new Thickness(0, 0, 0, 7 * s);
+                    extra.Track.Visibility = Visibility.Visible;
+                }
+
+                MoveInto(CpuBlock, PerfBlock);
+                MoveInto(RamBlock, PerfBlock);
+                MoveInto(GpuBlock, PerfBlock);
+                CpuBlock.Margin = RamBlock.Margin = GpuBlock.Margin = new Thickness(0, 0, 0, 7 * s);
+
+                MoveInto(PerfBlock, Stack);
+                PerfBlock.Orientation = Orientation.Vertical;
+
+                TopBand.Visibility = Visibility.Collapsed;
+                TopBandBg.Visibility = TopBandLine.Visibility = Visibility.Collapsed;
+                BottomBandBg.Visibility = BottomBandLine.Visibility = Visibility.Collapsed;
+            }
+
+            // 底部四栏跟着模式一起切换
+            SwitchBandWidgets(twoBand, s);
+
+
+        }
+
+        /// <summary>把一行性能指标放进顶栏 2×2 网格的指定格子</summary>
+        private void PlaceInGrid(FrameworkElement row, int r, int c, double s)
+        {
+            if (row.Parent is Panel parent) parent.Children.Remove(row);
+            if (!TopLeft.Children.Contains(row)) TopLeft.Children.Add(row);
+
+            Grid.SetRow(row, r);
+            Grid.SetColumn(row, c);
+            row.Margin = new Thickness(0, 0, 26 * s, 9 * s);
+        }
         private void ApplySettings()
         {
             TextElement.SetFontFamily(Stack, ResolveFont());
@@ -343,9 +426,8 @@ namespace DesktopDock.Views
             CpuTrack.Width = RamTrack.Width = GpuTrack.Width = track;
             CpuTrack.Margin = RamTrack.Margin = GpuTrack.Margin = gap;
 
-            Thickness blockGap = new Thickness(0, 0, 26 * s, 0);
-            CpuBlock.Margin = blockGap;
-            RamBlock.Margin = blockGap;
+            // 版式：左下角经典 或 上下两条信息带（会设置性能块的行边距和朝向）
+            ApplyLayoutMode(s);
 
             // 自定义字体 / 字号
             // 空 = 微软雅黑。不能回退到「界面字体」——那是手写体，字形大一圈，HUD 会突然变大
@@ -357,6 +439,29 @@ namespace DesktopDock.Views
                              CpuLabel, RamLabel, GpuLabel, CpuValue, RamValue, GpuValue,
                              LyricPrev, LyricCur, LyricNext })
                     el.SetValue(TextBlock.FontFamilyProperty, fam);
+            }
+
+            // macOS 式排版：标签列等宽、数值右对齐、数字用无衬线等宽字形，
+            // 这样六行的条形起点和百分比永远对齐（之前每行标签宽度不同，条和数字都是参差的）
+            double labelW = 44 * s;
+            double valueW = 46 * s;
+            CpuLabel.Width = RamLabel.Width = GpuLabel.Width = labelW;
+            CpuValue.Width = RamValue.Width = GpuValue.Width = valueW;
+            CpuValue.TextAlignment = RamValue.TextAlignment = GpuValue.TextAlignment = TextAlignment.Right;
+            CpuValue.FontWeight = RamValue.FontWeight = GpuValue.FontWeight = FontWeights.SemiBold;
+
+            var numeralFont = new System.Windows.Media.FontFamily("Segoe UI");
+            CpuValue.FontFamily = RamValue.FontFamily = GpuValue.FontFamily = numeralFont;
+            TimeText.FontFamily = numeralFont;
+            StateText.FontFamily = numeralFont;
+
+            foreach (PerfRow extra in _extraRows)
+            {
+                extra.Label.Width = labelW;
+                extra.Value.Width = valueW;
+                extra.Value.TextAlignment = TextAlignment.Right;
+                extra.Value.FontFamily = numeralFont;
+                extra.Value.FontWeight = FontWeights.SemiBold;
             }
             LyricCur.FontSize = _s.HudLyricFontSize * s;
             // 预留歌词区高度：有歌词/没歌词窗口高度一致，组件不会跳动
@@ -372,7 +477,9 @@ namespace DesktopDock.Views
             // 性能块不旋转：旋转会让每行沿左边缘错开，看起来是阶梯状
             // 只保留位移，六行永远竖向对齐
             // 位移与「转门」压缩一起在 ApplyPerfSkew 里做
-            ApplyPerfSkew(_s.HudTiltPerf, _s.HudPerfOffsetX * s, -_s.HudPerfOffsetY * s);   // 转门效果
+            // 顶部横排时：不做错切、也不套用原来为左下角调的组件偏移（否则会顶到屏幕外）
+            bool topBand = _s.HudLayout == 1;
+            ApplyPerfSkew(topBand ? 0 : _s.HudTiltPerf, topBand ? 0 : _s.HudPerfOffsetX * s, topBand ? 0 : -_s.HudPerfOffsetY * s);   // 转门效果
             PerfBlock.RenderTransformOrigin = new Point(0, 1);
 
             // 播放器不受整体倾角影响：反向旋转把它抵消掉，只保留位置偏移
@@ -414,7 +521,22 @@ namespace DesktopDock.Views
             double barW = Math.Max(30, _s.HudPerfBarWidth) * s;
             CpuTrack.Width = barW; RamTrack.Width = barW; GpuTrack.Width = barW;
 
+            // 顶栏是横排：六行并排一定超宽，这时把条压短，保证整条带子不超过一屏
+            if (_s.HudLayout == 1)
+            {
+                double compact = Math.Min(barW, 104 * s);
+                CpuTrack.Width = RamTrack.Width = GpuTrack.Width = compact;
+                foreach (PerfRow extra in _extraRows) extra.Track.Width = compact;
+            }
+            else
+            {
+                foreach (PerfRow extra in _extraRows) extra.Track.Width = barW;
+            }
+
             MusicBlock.Margin = new Thickness(0, 18 * s, 0, 0);
+
+            LyricBlock.Margin = new Thickness(0, 14 * s, 0, 0);
+            BeatBlock.Margin = new Thickness(0, 12 * s, 0, 0);
             MusicText.Margin = new Thickness(12 * s, 0, 0, 0);
             MusicText.Width = _s.HudPlayerWidth * s;
             ProgressHit.Width = _s.HudPlayerWidth * s;
@@ -466,12 +588,16 @@ namespace DesktopDock.Views
             SystemMonitor.SwapGpuOrder = _s.SwapGpu;
             ApplyExtraPerfFont(s);
             ApplyExtraPerfLayout(s);
+            ApplyBandPerfTypography(s);
             // 三行老的性能条：行距/条高/字号与新增行完全一致
-            var rowGap = new Thickness(0, 0, 0, 8);
-            CpuBlock.Margin = rowGap;
-            RamBlock.Margin = rowGap;
-            GpuBlock.Margin = rowGap;
-            CpuTrack.Height = RamTrack.Height = GpuTrack.Height = Math.Max(2, 3 * s);
+            // 顶栏横排时改用左右间距，否则每条都带 8px 下边距会把带子撑高
+            Thickness perfGap = _s.HudLayout == 1
+                ? new Thickness(0, 0, 40 * s, 0)
+                : new Thickness(0, 0, 0, 8);
+            CpuBlock.Margin = perfGap;
+            RamBlock.Margin = perfGap;
+            GpuBlock.Margin = perfGap;
+            CpuTrack.Height = RamTrack.Height = GpuTrack.Height = Math.Max(2, 4 * s);
 
             CpuBlock.Visibility = _s.HudShowCpu ? Visibility.Visible : Visibility.Collapsed;
             RamBlock.Visibility = _s.HudShowRam ? Visibility.Visible : Visibility.Collapsed;
@@ -1355,6 +1481,13 @@ namespace DesktopDock.Views
 
         private void ApplyPalette()
         {
+            // 隔离带模式：白底深字，和壁纸明暗无关
+            if (_s.HudLayout == 1)
+            {
+                ApplyBandPalette();
+                return;
+            }
+
             bool light = _lightBackground;
 
             // 自定义配色优先

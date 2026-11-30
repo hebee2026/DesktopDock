@@ -273,6 +273,26 @@ namespace DesktopDock
 
             // 调试/自检：直接进入壁纸时间的拖动模式（方便自动化验证）
             if (HasArg(args, "--move-widget")) StartWidgetMove();
+
+            // 调试/自检：直接打开「壁纸组件外观」窗口（截图验收用）
+            if (HasArg(args, "--hud-settings"))
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try { new Views.HudSettingsWindow(Settings).Show(); }
+                    catch (Exception ex) { SettingsStore.Log("打开外观设置失败: " + ex); }
+                }), DispatcherPriority.ApplicationIdle);
+            }
+
+            // 调试/自检：直接弹出「临时中转站」，验证它出现在右下角
+            if (HasArg(args, "--transit"))
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try { Views.TransitWindow.ShowTransit(); }
+                    catch (Exception ex) { SettingsStore.Log("打开中转站失败: " + ex); }
+                }), DispatcherPriority.ApplicationIdle);
+            }
         }
 
         private static bool HasArg(string[] args, string name)
