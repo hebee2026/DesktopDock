@@ -1167,7 +1167,7 @@ namespace DesktopDock.Views
 
             BuildBandChrome(s);
 
-            CellTransit.Width = 430 * s;
+            CellTransit.Width = 300 * s;
 
             // 播放器
             TitleText.FontFamily = SerifFont;
@@ -1199,7 +1199,10 @@ namespace DesktopDock.Views
             LyricBlock.RenderTransform = lyricGroup;
             LyricBlock.RenderTransformOrigin = new Point(0.5, 0.5);
             LyricBlock.MinHeight = 88 * s;
-            LyricBlock.MaxWidth = 560 * s;
+            LyricBlock.Width = double.NaN;          // 交给列宽自适应，别再被经典版的固定宽度锁死
+            LyricBlock.MaxWidth = 680 * s;
+            foreach (TextBlock lyr in new[] { LyricPrev, LyricCur, LyricTrans, LyricNext })
+                lyr.MaxWidth = 680 * s;
             BeatBlock.RenderTransform = null;
             BeatBlock.Margin = new Thickness(0, 4 * s, 0, 0);
             BeatBlock.Height = Math.Max(8, _s.HudBeatHeight) * s;
