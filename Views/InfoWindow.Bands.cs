@@ -56,6 +56,7 @@ namespace DesktopDock.Views
         private TextBlock _bandTime;
         private TextBlock _bandSeconds;
         private TextBlock _bandDate;
+        private StackPanel _clockBlock;
         private TextBlock _bandWeather;
         private TextBlock _bandLyricHint;
         private StackPanel _bandList;
@@ -287,10 +288,13 @@ namespace DesktopDock.Views
             clockRow.Children.Add(_bandTime);
             clockRow.Children.Add(_bandSeconds);
 
-            CellClock.Children.Add(clockRow);
-            CellClock.Children.Add(_bandDate);
-            CellClock.Children.Add(rule);
-            CellClock.Children.Add(_bandWeather);
+            _clockBlock = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
+            _clockBlock.Children.Add(clockRow);
+            _clockBlock.Children.Add(_bandDate);
+            _clockBlock.Children.Add(rule);
+            _clockBlock.Children.Add(_bandWeather);
+
+            CellClock.Children.Add(_clockBlock);
         }
 
         /// <summary>栏目标题：小方块 + 拉宽的拉丁小标 + 中文副题</summary>
@@ -1246,14 +1250,16 @@ namespace DesktopDock.Views
             }
 
             // 时钟
+            // 时钟列：左侧留一条空隙，分隔线不会被时间“带着跑”
+            CellClock.Margin = new Thickness(44 * s, 0, 52 * s, 0);
+
             _bandTime.FontFamily = NumFont;
-            _bandTime.FontSize = 58 * s;
+            _bandTime.FontSize = 52 * s;
             _bandTime.Foreground = InkBrush;
             _bandSeconds.FontFamily = NumFont;
-            _bandSeconds.FontSize = 27 * s;
+            _bandSeconds.FontSize = 24 * s;
             _bandSeconds.Foreground = DimBrush;
-            _bandSeconds.Margin = new Thickness(3 * s, 0, 0, 9 * s);
-            CellClock.Margin = new Thickness(0, 0, 52 * s, 0);
+            _bandSeconds.Margin = new Thickness(3 * s, 0, 0, 8 * s);
             _bandDate.FontFamily = SansFont;
             _bandDate.FontSize = 8.5 * s;
             _bandDate.Foreground = DimBrush;
