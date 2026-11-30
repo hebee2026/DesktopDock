@@ -152,35 +152,57 @@ namespace DesktopDock.Views
         {
             if (_hwnd == IntPtr.Zero) return;
 
-            // 全屏铺满：内容可以在整块屏幕内自由挪动，不会被窗口边缘裁掉
+            // 铺满整块屏幕（含任务栏那条）：任务栏是透明的，隔离带的纸色要一直探到屏幕右/下边缘
             ScreenInfo mon = ScreenInfo.Primary;
             double sc = mon.Scale <= 0 ? 1.0 : mon.Scale;
-            double dipW = mon.WorkWidth / sc;
-            double dipH = mon.WorkHeight / sc;
+            int fullW = mon.Right - mon.Left;
+            int fullH = mon.Bottom - mon.Top;
+            double dipW = fullW / sc;
+            double dipH = fullH / sc;
 
             if (Math.Abs(Width - dipW) > 0.5) Width = dipW;
             if (Math.Abs(Height - dipH) > 0.5) Height = dipH;
 
-            double leftDip = mon.WorkLeft / sc;
-            double topDip = mon.WorkTop / sc;
+            double leftDip = mon.Left / sc;
+            double topDip = mon.Top / sc;
             if (Math.Abs(Left - leftDip) > 0.5) Left = leftDip;
             if (Math.Abs(Top - topDip) > 0.5) Top = topDip;
 
             IntPtr progman = Native.FindWindow("Progman", null);
             Native.SetWindowPos(_hwnd, progman == IntPtr.Zero ? Native.HWND_BOTTOM : progman,
-                mon.WorkLeft, mon.WorkTop, mon.WorkWidth, mon.WorkHeight,
+                mon.Left, mon.Top, fullW, fullH,
                 Native.SWP_NOACTIVATE);
 
             if (!_placedLogged)
             {
                 _placedLogged = true;
                 SettingsStore.Log(string.Format("壁纸信息全屏覆盖: {0}x{1} dip @ {2},{3} px",
-                    dipW, dipH, mon.WorkLeft, mon.WorkTop));
+                    dipW, dipH, mon.Left, mon.Top));
             }
         }
 
-        public void EnsureOnDesktop()
+        /// <summary>调试用：把 RootGrid 渲染成 PNG（不受窗口遮挡影响，验收截图用）</summary>
+        public void SaveSnapshot(string path)
         {
+            try
+            {
+                int w = (int)Math.Max(1, ActualWidth);
+                int h = (int)Math.Max(1, ActualHeight);
+                var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(RootGrid);
+
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(rtb));
+
+                using (var fs = System.IO.File.Create(path))
+                    encoder.Save(fs);
+
+                SettingsStore.Log("HUD 快照: " + path + " " + w + "x" + h);
+            }
+            catch (Exception ex) { SettingsStore.Log("HUD 快照失败: " + ex.Message); }
+        }
+
+        public void EnsureOnDesktop()        {
             if (_hwnd == IntPtr.Zero) return;
 
             IntPtr foreground = Native.GetForegroundWindow();
@@ -308,40 +330,29 @@ namespace DesktopDock.Views
         {
             bool twoBand = _s.HudLayout == 1;
 
-            // 隔离带跟着「整体大小」一起缩放
-            TopBandBg.Height = 96 * s;
-            TopBandLine.Margin = new Thickness(0, 96 * s, 0, 0);
-            BottomBandBg.Height = 340 * s;
-            BottomBandLine.Margin = new Thickness(0, 0, 0, 340 * s);
-            TopBand.Margin = new Thickness(0, 22 * s, 0, 0);
+            // 隔离带跟着「整体大小」一起缩放（比旧版薄一截，留更多壁纸）
+            double topH = 70 * s;
+            double bottomH = 274 * s;   // 比之前高约 200px（物理像素），给歌词/频谱留空间
+
+            TopBandBg.Height = topH;
+            TopBandLine.Margin = new Thickness(0, topH, 0, 0);
+            TopBand.Height = topH;
+            BottomBandBg.Height = bottomH;
+            BottomBandLine.Margin = new Thickness(0, 0, 0, bottomH);
+            BandGrid.Height = bottomH;
 
             if (twoBand)
             {
-                // 左：2×2 网格（CPU / RAM 一行，GPU / DISK 一行）；右：GPU0 / GPU1 只给百分比
-                PlaceInGrid(CpuBlock, 0, 0, s);
-                PlaceInGrid(RamBlock, 0, 1, s);
-                PlaceInGrid(GpuBlock, 1, 0, s);
-
-                foreach (PerfRow extra in _extraRows)
-                {
-                    if (extra.Id == "disk")
-                    {
-                        PlaceInGrid(extra.Panel, 1, 1, s);
-                        extra.Track.Visibility = Visibility.Visible;
-                    }
-                    else
-                    {
-                        MoveInto(extra.Panel, TopRight);
-                        extra.Panel.Margin = new Thickness(0, 0, 0, 6 * s);
-                        extra.Track.Visibility = Visibility.Collapsed;
-                    }
-                }
-
                 TopBand.Visibility = _s.InfoHudShowPerf ? Visibility.Visible : Visibility.Collapsed;
                 TopBandBg.Visibility = TopBandLine.Visibility = TopBand.Visibility;
 
                 bool bottomNeeded = _s.InfoHudShowMusic || _s.HudShowLyrics || _s.HudShowBeat;
                 BottomBandBg.Visibility = BottomBandLine.Visibility = bottomNeeded ? Visibility.Visible : Visibility.Collapsed;
+                BandGrid.Visibility = bottomNeeded ? Visibility.Visible : Visibility.Collapsed;
+
+                // 顶带是独立的一套指标格，老的三行性能块不再参与
+                PerfBlock.Visibility = Visibility.Collapsed;
+                Stack.Visibility = Visibility.Collapsed;
             }
             else
             {
@@ -363,23 +374,21 @@ namespace DesktopDock.Views
                 TopBand.Visibility = Visibility.Collapsed;
                 TopBandBg.Visibility = TopBandLine.Visibility = Visibility.Collapsed;
                 BottomBandBg.Visibility = BottomBandLine.Visibility = Visibility.Collapsed;
+                BandGrid.Visibility = Visibility.Collapsed;
+                Stack.Visibility = Visibility.Visible;
+                VolumeSlider.Visibility = Visibility.Visible;
+
+                // 恢复经典版的圆角按钮样式
+                var classic = TryFindResource("HudButton") as Style;
+                if (classic != null)
+                {
+                    foreach (Button b in new[] { PrevButton, PlayButton, NextButton, ModeButton, ListButton })
+                        b.Style = classic;
+                }
             }
 
             // 底部四栏跟着模式一起切换
             SwitchBandWidgets(twoBand, s);
-
-
-        }
-
-        /// <summary>把一行性能指标放进顶栏 2×2 网格的指定格子</summary>
-        private void PlaceInGrid(FrameworkElement row, int r, int c, double s)
-        {
-            if (row.Parent is Panel parent) parent.Children.Remove(row);
-            if (!TopLeft.Children.Contains(row)) TopLeft.Children.Add(row);
-
-            Grid.SetRow(row, r);
-            Grid.SetColumn(row, c);
-            row.Margin = new Thickness(0, 0, 26 * s, 9 * s);
         }
         private void ApplySettings()
         {
@@ -613,7 +622,7 @@ namespace DesktopDock.Views
 
             LyricBlock.Visibility = _s.HudShowLyrics ? Visibility.Visible : Visibility.Collapsed;
             BeatBlock.Visibility = _s.HudShowBeat ? Visibility.Visible : Visibility.Collapsed;
-            PerfBlock.Visibility = _s.InfoHudShowPerf ? Visibility.Visible : Visibility.Collapsed;
+            PerfBlock.Visibility = (_s.InfoHudShowPerf && _s.HudLayout != 1) ? Visibility.Visible : Visibility.Collapsed;
             MusicBlock.Visibility = _s.InfoHudShowMusic ? Visibility.Visible : Visibility.Collapsed;
 
             ProgressHit.Margin = new Thickness(0, 6 * s, 0, 0);
@@ -622,9 +631,12 @@ namespace DesktopDock.Views
             ProgressTrack.CornerRadius = new CornerRadius(Math.Max(0.5, 1 * s));
             ProgressFill.CornerRadius = ProgressTrack.CornerRadius;
 
-            PerfBlock.Visibility = _s.InfoHudShowPerf ? Visibility.Visible : Visibility.Collapsed;
+            PerfBlock.Visibility = (_s.InfoHudShowPerf && _s.HudLayout != 1) ? Visibility.Visible : Visibility.Collapsed;
             MusicBlock.Visibility = _s.InfoHudShowMusic ? Visibility.Visible : Visibility.Collapsed;
             RefreshLyricsVisibility();
+
+            // 隔离带最后由 Atelier 排版统一收口（字号/字体/线宽）
+            if (_s.HudLayout == 1) ApplyAtelierTypography(s);
 
             LayoutTracker();
         }
@@ -666,6 +678,13 @@ namespace DesktopDock.Views
             SetBar(RamValue, RamFill, RamTrack, SystemMonitor.RamPercent);
             SetBar(GpuValue, GpuFill, GpuTrack, SystemMonitor.GpuPercent, 200);
             UpdateExtraPerf();
+
+            // 隔离带顶部的四格指标是另一套控件，单独刷
+            if (_s.HudLayout == 1)
+            {
+                UpdateBandStats();
+                UpdateBandMeta();
+            }
         }
 
         private static void SetBar(TextBlock value, Border fill, Border track, double percent, double max = 100)
@@ -750,10 +769,10 @@ namespace DesktopDock.Views
             ArtistText.Text = artist ?? "";
             ArtistText.Visibility = string.IsNullOrWhiteSpace(artist) ? Visibility.Collapsed : Visibility.Visible;
 
-            // 关闭封面时留一个音符占位，不要整块消失
+            // 关闭封面时留一个音符占位，不要整块消失；隔离带里直接不要封面，保持纯排版
             if (!_s.HudShowCover)
             {
-                CoverBox.Visibility = Visibility.Visible;
+                CoverBox.Visibility = _s.HudLayout == 1 ? Visibility.Collapsed : Visibility.Visible;
                 CoverImage.Source = null;
                 CoverImage.Visibility = Visibility.Collapsed;
                 CoverGlyph.Visibility = Visibility.Visible;
@@ -802,6 +821,8 @@ namespace DesktopDock.Views
             UpdateLyrics(position);
             _playing = playing;
             _position = position;
+            _bandPosition = position;
+            _bandDuration = duration;
 
             Place();
         }

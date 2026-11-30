@@ -37,6 +37,9 @@ namespace DesktopDock
 
         public static AppSettings Settings { get; private set; }
 
+        /// <summary>全局唯一的收纳盒窗口（HUD 顶带的搜索入口要用它）</summary>
+        public static DockWindow DockInstance { get; private set; }
+
         /// <summary>当前进程完整性级别：Low / Medium / High（启动时探测一次）</summary>
         public static string Integrity { get; private set; } = "unknown";
 
@@ -136,6 +139,19 @@ namespace DesktopDock
             Settings = SettingsStore.Load();
             Settings.PropertyChanged += (s, a) => SettingsStore.SaveDebounced(Settings);
 
+            // 隔离带模式：绿色手写时钟自动隐藏（自带时钟已经够用）
+            Settings.PropertyChanged += (s, a) =>
+            {
+                if (a.PropertyName != nameof(AppSettings.HudLayout)) return;
+                try
+                {
+                    if (_widget == null) return;
+                    if (Settings.WidgetEnabled && Settings.HudLayout != 1) _widget.Show();
+                    else _widget.Hide();
+                }
+                catch { }
+            };
+
             // ⑤ 自启对账：只保留一条通道，避免登录时两个实例抢锁（抢输的往往是高权限那个）
             AutoStart.Ensure(Settings.StartWithWindows, Settings.AutoStartPreferred);
 
@@ -149,6 +165,7 @@ namespace DesktopDock
             }
 
             _dock = new DockWindow(Settings);
+            DockInstance = _dock;
             _dock.Show();
             _dock.InitializeWindow();
 
@@ -165,7 +182,8 @@ namespace DesktopDock
 
                 // 先定位/采样壁纸再显示：否则采样会把自己的字算进去
                 _widget.InitializeWindow();
-                if (Settings.WidgetEnabled) _widget.Show();
+                // 隔离带模式自带时钟，绿色手写时钟隐藏，避免重复
+                if (Settings.WidgetEnabled && Settings.HudLayout != 1) _widget.Show();
 
                 _widgetTimer = new DispatcherTimer(DispatcherPriority.Background)
                 {
@@ -282,6 +300,24 @@ namespace DesktopDock
                     try { new Views.HudSettingsWindow(Settings).Show(); }
                     catch (Exception ex) { SettingsStore.Log("打开外观设置失败: " + ex); }
                 }), DispatcherPriority.ApplicationIdle);
+            }
+
+            // 调试/自检：把 HUD 渲染成 PNG（绕过窗口遮挡，验收用）
+            string shotPath = null;
+            foreach (string a in args)
+            {
+                if (a.StartsWith("--hud-shot=", StringComparison.OrdinalIgnoreCase))
+                    shotPath = a.Substring("--hud-shot=".Length);
+            }
+            if (!string.IsNullOrWhiteSpace(shotPath))
+            {
+                var shotTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                shotTimer.Tick += (s, e) =>
+                {
+                    shotTimer.Stop();
+                    _info?.SaveSnapshot(shotPath);
+                };
+                shotTimer.Start();
             }
 
             // 调试/自检：直接弹出「临时中转站」，验证它出现在右下角

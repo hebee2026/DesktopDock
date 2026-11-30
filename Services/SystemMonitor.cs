@@ -57,6 +57,17 @@ namespace DesktopDock.Services
         /// <summary>磁盘活动时间（%）</summary>
         public static double DiskPercent { get; private set; }
 
+        /// <summary>显存：所有适配器里占用最高的那块（MB）与占比</summary>
+        public static double VramUsedMb { get; private set; }
+        public static double VramTotalMb { get; private set; }
+        public static double VramPercent { get; private set; }
+
+        private static PerformanceCounter[] _vramCounters = Array.Empty<PerformanceCounter>();
+        private static string[] _vramInstances = Array.Empty<string>();
+        private static DateTime _vramSyncAt = DateTime.MinValue;
+        private static double _vramTotalBytes;
+        private static bool _vramLogged;
+
         private static ulong _lastIdle;
         private static ulong _lastKernel;
         private static ulong _lastUser;
@@ -77,6 +88,7 @@ namespace DesktopDock.Services
             SampleRam();
             SampleGpu();
             SampleDisk();
+            SampleVram();
         }
 
         private static void SampleCpu()
@@ -214,8 +226,172 @@ namespace DesktopDock.Services
             return m.Success ? (m.Groups[1].Value + "_" + m.Groups[2].Value).ToUpperInvariant() : "?";
         }
 
-        private static PerformanceCounter _diskCounter;
+        // ── 显存：GPU Adapter Memory / Dedicated Usage（字节），容量取注册表里最大的一块 ──
+        private static void SampleVram()
+        {
+            try
+            {
+                if (_vramTotalBytes <= 0) _vramTotalBytes = ReadVramTotalBytes();
 
+                if (DateTime.Now - _vramSyncAt > TimeSpan.FromSeconds(10)) SyncVramCounters();
+
+                double max = 0;
+                foreach (PerformanceCounter counter in _vramCounters)
+                {
+                    try
+                    {
+                        double v = counter.NextValue();
+                        if (v > max) max = v;
+                    }
+                    catch { }
+                }
+
+                VramUsedMb = max / 1048576.0;
+                if (_vramTotalBytes > 0)
+                {
+                    VramTotalMb = _vramTotalBytes / 1048576.0;
+                    VramPercent = Math.Max(0, Math.Min(100, VramUsedMb / VramTotalMb * 100));
+                }
+
+                if (!_vramLogged)
+                {
+                    _vramLogged = true;
+                    SettingsStore.Log(string.Format("显存: used={0:F0}MB total={1:F0}MB pct={2:F1} counters={3}",
+                        VramUsedMb, VramTotalMb, VramPercent, _vramCounters.Length));
+                }
+            }
+            catch { }
+        }
+
+        private static void SyncVramCounters()
+        {
+            _vramSyncAt = DateTime.Now;
+            try
+            {
+                string[] names = new PerformanceCounterCategory("GPU Adapter Memory").GetInstanceNames();
+                if (names.Length == 0) return;
+                if (names.Length == _vramInstances.Length && SameNames(names, _vramInstances)) return;
+
+                var counters = new List<PerformanceCounter>();
+                foreach (string name in names)
+                {
+                    try { counters.Add(new PerformanceCounter("GPU Adapter Memory", "Dedicated Usage", name, true)); }
+                    catch { }
+                }
+
+                _vramCounters = counters.ToArray();
+                _vramInstances = names;
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("显存计数器初始化失败: " + ex.Message);
+                _vramCounters = Array.Empty<PerformanceCounter>();
+                _vramInstances = Array.Empty<string>();
+            }
+        }
+
+        private static double ReadVramTotalBytes()
+        {
+            try
+            {
+                using (var baseKey = Microsoft.Win32.RegistryKey.OpenBaseKey(
+                    Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+                using (var key = baseKey.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"))
+                {
+                    if (key == null)
+                    {
+                        SettingsStore.Log("显存: 注册表键打不开");
+                        return 0;
+                    }
+
+                    long max = 0;
+                    foreach (string sub in key.GetSubKeyNames())
+                    {
+                        using (var sk = key.OpenSubKey(sub))
+                        {
+                            object v = sk?.GetValue("HardwareInformation.qwMemorySize");
+                            if (v is long l && l > max) max = l;
+                            else if (v is int i && i > max) max = i;
+                            else if (v is byte[] bytes && bytes.Length >= 8)
+                            {
+                                long b = BitConverter.ToInt64(bytes, 0);
+                                if (b > max) max = b;
+                            }
+                        }
+                    }
+                    SettingsStore.Log("显存: 注册表容量 " + (max / 1073741824.0).ToString("F2") + " GB");
+                    return max;
+                }
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("显存: 读注册表失败 " + ex.Message);
+                return ReadVramTotalBytesDxgi();
+            }
+        }
+
+        // 注册表读不到（权限）时退到 DXGI：EnumAdapters1 → GetDesc1.DedicatedVideoMemory
+        [DllImport("dxgi.dll")]
+        private static extern int CreateDXGIFactory1(ref Guid riid, out IntPtr factory);
+
+        private delegate int EnumAdapters1Delegate(IntPtr self, uint index, out IntPtr adapter);
+        private delegate int GetDesc1Delegate(IntPtr self, IntPtr desc);
+
+        private static double ReadVramTotalBytesDxgi()
+        {
+            IntPtr factory = IntPtr.Zero;
+            try
+            {
+                var iid = new Guid("770aae78-f26f-4dba-a829-253c83d1b387");
+                if (CreateDXGIFactory1(ref iid, out factory) != 0 || factory == IntPtr.Zero) return 0;
+
+                IntPtr vtbl = Marshal.ReadIntPtr(factory);
+                IntPtr enumPtr = Marshal.ReadIntPtr(vtbl, 12 * IntPtr.Size);
+                var enumAdapters = (EnumAdapters1Delegate)Marshal.GetDelegateForFunctionPointer(
+                    enumPtr, typeof(EnumAdapters1Delegate));
+
+                long max = 0;
+                IntPtr adapter;
+                uint index = 0;
+                while (enumAdapters(factory, index++, out adapter) == 0 && adapter != IntPtr.Zero)
+                {
+                    IntPtr avtbl = Marshal.ReadIntPtr(adapter);
+                    IntPtr descPtr = Marshal.ReadIntPtr(avtbl, 10 * IntPtr.Size);
+                    var getDesc = (GetDesc1Delegate)Marshal.GetDelegateForFunctionPointer(
+                        descPtr, typeof(GetDesc1Delegate));
+
+                    IntPtr desc = Marshal.AllocHGlobal(400);
+                    try
+                    {
+                        if (getDesc(adapter, desc) == 0)
+                        {
+                            long dedicated = Marshal.ReadInt64(desc, 272);
+                            if (dedicated > max) max = dedicated;
+                        }
+                    }
+                    finally
+                    {
+                        Marshal.FreeHGlobal(desc);
+                        Marshal.Release(adapter);
+                    }
+                }
+
+                SettingsStore.Log("显存: DXGI 容量 " + (max / 1073741824.0).ToString("F2") + " GB");
+                return max;
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("显存: DXGI 失败 " + ex.Message);
+                return 0;
+            }
+            finally
+            {
+                if (factory != IntPtr.Zero) Marshal.Release(factory);
+            }
+        }
+
+        private static PerformanceCounter _diskCounter;
         private static void SampleDisk()
         {
             try

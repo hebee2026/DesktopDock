@@ -212,6 +212,26 @@ namespace DesktopDock.Views
             _ = RefreshWeatherAsync(false);
         }
 
+        /// <summary>从 HUD 顶带的搜索框进来：展开收纳盒并聚焦搜索</summary>
+        public void OpenSearch()
+        {
+            try
+            {
+                if (!_open) OpenDock(ScreenInfo.Primary);
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        SearchBox.Focus();
+                        Keyboard.Focus(SearchBox);
+                    }
+                    catch (Exception ex) { SettingsStore.Log("聚焦搜索失败: " + ex.Message); }
+                }), DispatcherPriority.Input);
+            }
+            catch (Exception ex) { SettingsStore.Log("打开搜索失败: " + ex.Message); }
+        }
+
         public void CloseDock()
         {
             if (!_open) return;
@@ -1289,9 +1309,7 @@ namespace DesktopDock.Views
             _dragOutArmed = false;
             try
             {
-                // 拖动一开始就把中转站叫出来：拖不动了可以随时丢进去
-                Views.TransitWindow.ShowTransit();
-
+                // 中转站已并入 HUD 底带的常驻「文件中转站」，拖动时不再弹浮动窗口
                 var data = new DataObject(DataFormats.FileDrop, new[] { _dragOutTile.Item.Path });
                 DragDrop.DoDragDrop(_dragOutTile, data, DragDropEffects.Copy | DragDropEffects.Move);
                 SettingsStore.Log("拖出: " + _dragOutTile.Item.Path);
@@ -1317,7 +1335,8 @@ namespace DesktopDock.Views
 
         private void TransitBtn_Click(object sender, RoutedEventArgs e)
         {
-            Views.TransitWindow.ShowTransit();
+            // 中转站已并入 HUD 底带，浮动窗口不再提供
+            SettingsStore.Log("中转站按钮：已改为 HUD 底带常驻面板");
         }
 
         private void RecycleBtn_Click(object sender, RoutedEventArgs e)
@@ -1407,7 +1426,6 @@ namespace DesktopDock.Views
             menu.Items.Add(Make("新建文件夹", NewFolderOnDesktop));
             menu.Items.Add(new Separator());
             menu.Items.Add(Make("打开桌面文件夹", OpenDesktopFolder));
-            menu.Items.Add(Make("打开中转站", () => Views.TransitWindow.ShowTransit()));
 
             var hideIcons = new MenuItem { Header = "隐藏桌面图标", IsCheckable = true, IsChecked = _s.HideDesktopIcons };
             hideIcons.Click += (s, e) =>

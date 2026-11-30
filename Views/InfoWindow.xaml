@@ -46,6 +46,36 @@
             </Setter>
         </Style>
 
+        <!-- 隔离带用的扁平按钮：没有圆角底色，只有字形和 hover 时的一点墨 -->
+        <Style x:Key="HudButtonFlat" TargetType="Button">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#1A1C18" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#14000000" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#26000000" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 播放控制按钮：不做背景色，靠透明度做 hover，任何壁纸上都成立 -->
         <Style x:Key="HudButton" TargetType="Button">
             <Setter Property="Width" Value="26" />
@@ -88,50 +118,128 @@
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
-      <!-- 顶部隔离带：实心横带，壁纸上方不承载信息，直接盖住换对比度 -->
-      <Border x:Name="TopBandBg" VerticalAlignment="Top" Height="72" Background="#F7F8F9" />
-      <Border x:Name="TopBandLine" VerticalAlignment="Top" Height="1" Margin="0,72,0,0"
-              Background="#1A000000" IsHitTestVisible="False" />
+      <!-- ═══ 顶部隔离带（Atelier 版）═══
+           版式：品牌 | 四格指标 | 右侧元信息。全部 1px 发丝线，纸色底。 -->
+      <Border x:Name="TopBandBg" VerticalAlignment="Top" Height="100" Background="#F2F0E9"
+              Visibility="Collapsed" />
+      <Border x:Name="TopBandLine" VerticalAlignment="Top" Height="1" Margin="0,100,0,0"
+              Background="#331A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
 
-      <!-- 底部隔离带：实心横带，歌词/播放器/频谱都落在这条带子里 -->
-      <Border x:Name="BottomBandBg" VerticalAlignment="Bottom" Height="220" Background="#F7F8F9" />
-      <Border x:Name="BottomBandLine" VerticalAlignment="Bottom" Height="1" Margin="0,0,0,220"
-              Background="#1A000000" IsHitTestVisible="False" />
-
-      <!-- 底部四栏：播放器 / 播放列表 / 歌词+频谱 / 时间·日期·天气 -->
-      <Grid x:Name="BandGrid" VerticalAlignment="Bottom" Visibility="Collapsed">
+      <Grid x:Name="TopBand" VerticalAlignment="Top" Height="100" Visibility="Collapsed">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="1" Width="1" Background="#14000000" HorizontalAlignment="Left" Margin="0,26,0,26" />
-        <Border Grid.Column="2" Width="1" Background="#14000000" HorizontalAlignment="Left" Margin="0,26,0,26" />
-        <Border Grid.Column="3" Width="1" Background="#14000000" HorizontalAlignment="Left" Margin="0,26,0,26" />
+        <!-- 品牌：一个方框 + 宋体字 + 字距拉开的拉丁小标 + 终端小签 -->
+        <StackPanel x:Name="TopBrand" Grid.Column="0" Orientation="Horizontal"
+                    Margin="56,0,0,0" VerticalAlignment="Center">
+          <Border x:Name="BrandMark" Width="26" Height="26" BorderBrush="#551A1C18"
+                  BorderThickness="1" VerticalAlignment="Center">
+            <Border Width="7" Height="7" Background="#1A1C18"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="BrandTitle" Text="桌面收纳盒" FontFamily="Noto Serif SC"
+                         FontSize="15" Foreground="#1A1C18" VerticalAlignment="Center" />
+              <Border x:Name="BrandTag" BorderBrush="#331A1C18" BorderThickness="1"
+                      Margin="10,0,0,0" Padding="5,2,5,2" VerticalAlignment="Center">
+                <TextBlock x:Name="BrandTagText" Text="终端" FontFamily="Noto Serif SC"
+                           FontSize="8" Foreground="#6C6F64" />
+              </Border>
+            </StackPanel>
+            <TextBlock x:Name="BrandSub" Text="DESKTOP DOCK / TERMINAL" FontFamily="Inter"
+                       FontSize="7.2" Foreground="#6C6F64" Margin="1,4,0,0" />
+          </StackPanel>
+        </StackPanel>
 
-        <StackPanel x:Name="CellPlayer" Grid.Column="0" Margin="48,0,36,0" VerticalAlignment="Center" />
-        <StackPanel x:Name="CellList" Grid.Column="1" Width="230" VerticalAlignment="Center" ClipToBounds="True" />
-        <StackPanel x:Name="CellLyric" Grid.Column="2" Margin="28,0,28,0" VerticalAlignment="Center" />
-        <StackPanel x:Name="CellClock" Grid.Column="3" Margin="0,0,56,0" VerticalAlignment="Center" />
+        <!-- 指标格由代码构建（CPU / RAM / GPU / DISK） -->
+        <StackPanel x:Name="TopStats" Grid.Column="1" Orientation="Horizontal"
+                    HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,0" />
+
+        <!-- 搜索入口：点一下打开收纳盒并聚焦搜索 -->
+        <Button x:Name="SearchField" Grid.Column="3" VerticalAlignment="Center" Height="32"
+                Width="300" Cursor="Hand" Margin="24,0,26,0" Click="SearchField_Click"
+                Focusable="False" BorderThickness="0" Background="Transparent">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="bd" Background="#0A1A1C18" BorderBrush="#2E1A1C18" BorderThickness="1">
+                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="bd" Property="BorderBrush" Value="#3D5A46" />
+                  <Setter TargetName="bd" Property="Background" Value="#101A1C18" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="bd" Property="Background" Value="#1A1A1C18" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+          <Grid Margin="11,0,11,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                       Foreground="#6C6F64" VerticalAlignment="Center" />
+            <TextBlock x:Name="SearchHintBand" Grid.Column="1" Text="搜索桌面 / SEARCH" FontFamily="Inter"
+                       FontSize="9.5" Foreground="#A6A89C" Margin="9,0,0,0" VerticalAlignment="Center" />
+          </Grid>
+        </Button>
+
+        <!-- 右侧：GPU0/GPU1 读数 + 日期时间 -->
+        <StackPanel x:Name="TopMeta" Grid.Column="4" Orientation="Horizontal"
+                    VerticalAlignment="Center" Margin="0,0,56,0">
+          <StackPanel x:Name="GpuMeta" Orientation="Vertical" VerticalAlignment="Center" />
+          <Border Width="1" Height="28" Background="#331A1C18" Margin="26,0,26,0" />
+          <StackPanel x:Name="ClockMeta" Orientation="Vertical" VerticalAlignment="Center" MinWidth="86">
+            <TextBlock x:Name="TopTime" Text="--:--" FontFamily="Cascadia Mono"
+                       FontSize="12.5" Foreground="#1A1C18" />
+            <TextBlock x:Name="TopDate" Text="" FontFamily="Inter" FontSize="7.2"
+                       Foreground="#6C6F64" Margin="0,3,0,0" />
+          </StackPanel>
+        </StackPanel>
       </Grid>
 
-      <!-- 顶部信息带：版式 2 时分成左右两列 -->
-      <StackPanel x:Name="TopBand" Orientation="Horizontal"
-                  HorizontalAlignment="Center" VerticalAlignment="Top">
-        <Grid x:Name="TopLeft" Margin="0,0,58,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-        </Grid>
-        <StackPanel x:Name="TopRight" Orientation="Vertical" VerticalAlignment="Center" />
-      </StackPanel>
+      <!-- ═══ 底部隔离带（Atelier 版）═══
+           播放器 / 播放列表 / 歌词+频谱 / 时间·日期·天气，四栏之间只有发丝线。 -->
+      <Border x:Name="BottomBandBg" VerticalAlignment="Bottom" Height="300" Background="#F2F0E9"
+              Visibility="Collapsed" />
+      <Border x:Name="BottomBandLine" VerticalAlignment="Bottom" Height="1" Margin="0,0,0,300"
+              Background="#331A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
+
+      <Grid x:Name="BandGrid" VerticalAlignment="Bottom" Height="300" Visibility="Collapsed">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 带顶整宽进度发丝线：播放进度直接画在带子的上边缘 -->
+        <Border x:Name="BandProgressTrack" Grid.ColumnSpan="5" VerticalAlignment="Top" Height="1"
+                Background="#221A1C18" IsHitTestVisible="False" />
+        <Border x:Name="BandProgressFill" Grid.ColumnSpan="5" VerticalAlignment="Top" Height="1"
+                Background="#1A1C18" HorizontalAlignment="Left" Width="0" IsHitTestVisible="False" />
+
+        <Border Grid.Column="1" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
+        <Border Grid.Column="2" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
+        <Border Grid.Column="3" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
+        <Border Grid.Column="4" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
+
+        <StackPanel x:Name="CellPlayer" Grid.Column="0" Margin="56,0,36,0" VerticalAlignment="Center" />
+        <StackPanel x:Name="CellList" Grid.Column="1" Width="260" Margin="26,0,26,0" VerticalAlignment="Center" ClipToBounds="True" />
+        <StackPanel x:Name="CellLyric" Grid.Column="2" Margin="34,0,30,0" VerticalAlignment="Center" />
+        <StackPanel x:Name="CellTransit" Grid.Column="3" Margin="26,0,26,0" VerticalAlignment="Center" />
+        <StackPanel x:Name="CellClock" Grid.Column="4" Margin="0,0,56,0" VerticalAlignment="Center" MinWidth="210" />
+      </Grid>
 
       <StackPanel x:Name="Stack" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                   Margin="52,0,0,52">
