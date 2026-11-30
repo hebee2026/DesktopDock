@@ -54,6 +54,7 @@ namespace DesktopDock.Views
         private TextBlock _gpu1Value;
 
         private TextBlock _bandTime;
+        private TextBlock _bandSeconds;
         private TextBlock _bandDate;
         private TextBlock _bandWeather;
         private TextBlock _bandLyricHint;
@@ -234,6 +235,17 @@ namespace DesktopDock.Views
                 HorizontalAlignment = HorizontalAlignment.Right
             };
 
+            _bandSeconds = new TextBlock
+            {
+                Text = ":--",
+                FontFamily = NumFont,
+                FontSize = 24,
+                Foreground = DimBrush,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(2, 0, 0, 9),
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+
             _bandDate = new TextBlock
             {
                 Text = "",
@@ -266,7 +278,15 @@ namespace DesktopDock.Views
                 HorizontalAlignment = HorizontalAlignment.Right
             };
 
-            CellClock.Children.Add(_bandTime);
+            var clockRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            clockRow.Children.Add(_bandTime);
+            clockRow.Children.Add(_bandSeconds);
+
+            CellClock.Children.Add(clockRow);
             CellClock.Children.Add(_bandDate);
             CellClock.Children.Add(rule);
             CellClock.Children.Add(_bandWeather);
@@ -738,18 +758,12 @@ namespace DesktopDock.Views
             DateTime now = DateTime.Now;
             string time = now.ToString("HH:mm", CultureInfo.InvariantCulture);
             _bandTime.Text = time;
+            _bandSeconds.Text = ":" + now.ToString("ss", CultureInfo.InvariantCulture);
             TopTime.Text = time;
 
             string date = now.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture);
             _bandDate.Text = date + "  " + now.ToString("dddd", CultureInfo.GetCultureInfo("zh-CN"));
             TopDate.Text = date + "  " + now.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant();
-
-            // 底带上沿的整宽进度发丝线
-            double ratio = _bandDuration.TotalSeconds > 0
-                ? Math.Max(0, Math.Min(1, _bandPosition.TotalSeconds / _bandDuration.TotalSeconds))
-                : 0;
-            double bandWidth = BandGrid.ActualWidth > 0 ? BandGrid.ActualWidth : ActualWidth;
-            BandProgressFill.Width = Math.Max(0, bandWidth * ratio);
 
             if (_bandLyricHint != null)
                 _bandLyricHint.Visibility = string.IsNullOrWhiteSpace(LyricCur.Text)
@@ -1234,6 +1248,10 @@ namespace DesktopDock.Views
             _bandTime.FontFamily = NumFont;
             _bandTime.FontSize = 58 * s;
             _bandTime.Foreground = InkBrush;
+            _bandSeconds.FontFamily = NumFont;
+            _bandSeconds.FontSize = 27 * s;
+            _bandSeconds.Foreground = DimBrush;
+            _bandSeconds.Margin = new Thickness(3 * s, 0, 0, 9 * s);
             CellClock.Margin = new Thickness(0, 0, 96 * s, 0);
             _bandDate.FontFamily = SansFont;
             _bandDate.FontSize = 8.5 * s;

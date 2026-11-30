@@ -323,25 +323,8 @@ namespace DesktopDock.Views
                 SliderRow("节奏条高度", _beatH),
                 SliderRow("柱子粗细", _beatBarWidth));
 
-            // ── 各组件位置 ──
-            panel.Children.Add(Head("各组件位置"));
-            Section(panel, null,
-                SliderRow("性能 左右", _perfX),
-                SliderRow("性能 上下", _perfY),
-                SliderRow("播放器 左右", _musX),
-                SliderRow("播放器 上下", _musY),
-                SliderRow("歌词 左右", _lyrX),
-                SliderRow("歌词 上下", _lyrY),
-                SliderRow("节奏条 左右", _beatX),
-                SliderRow("节奏条 上下", _beatY));
-
-            // ── 各组件旋转 ──
-            panel.Children.Add(Head("各组件旋转"));
-            Section(panel, null,
-                SliderRow("性能", _tiltPerf),
-                SliderRow("播放器", _tiltMusic),
-                SliderRow("歌词", _tiltLyric),
-                SliderRow("节奏条", _tiltBeat));
+            // 「各组件位置 / 各组件旋转」两组滑杆已删：隔离带版式是固定排版，
+            // 经典版仍读旧设置值，但不再暴露入口，避免用户把带子推出屏幕。
 
             // ── 底部 ──
             _hint.Text = "改完即时生效并自动保存。想回到跟随壁纸明暗，把「自定义颜色」关掉即可。";

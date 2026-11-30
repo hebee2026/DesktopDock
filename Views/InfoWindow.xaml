@@ -223,11 +223,9 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <!-- 带顶整宽进度发丝线：播放进度直接画在带子的上边缘 -->
+        <!-- 带顶整宽发丝线（固定装饰线，不再跟随播放进度） -->
         <Border x:Name="BandProgressTrack" Grid.ColumnSpan="5" VerticalAlignment="Top" Height="1"
                 Background="#221A1C18" IsHitTestVisible="False" />
-        <Border x:Name="BandProgressFill" Grid.ColumnSpan="5" VerticalAlignment="Top" Height="1"
-                Background="#1A1C18" HorizontalAlignment="Left" Width="0" IsHitTestVisible="False" />
 
         <Border Grid.Column="1" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
         <Border Grid.Column="2" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
