@@ -1155,7 +1155,7 @@ namespace DesktopDock.Views
 
             BuildBandChrome(s);
 
-            CellTransit.Width = 400 * s;
+            CellTransit.Width = 430 * s;
 
             // 播放器
             TitleText.FontFamily = SerifFont;
@@ -1253,7 +1253,7 @@ namespace DesktopDock.Views
             _bandSeconds.FontSize = 27 * s;
             _bandSeconds.Foreground = DimBrush;
             _bandSeconds.Margin = new Thickness(3 * s, 0, 0, 9 * s);
-            CellClock.Margin = new Thickness(0, 0, 120 * s, 0);
+            CellClock.Margin = new Thickness(0, 0, 52 * s, 0);
             _bandDate.FontFamily = SansFont;
             _bandDate.FontSize = 8.5 * s;
             _bandDate.Foreground = DimBrush;
