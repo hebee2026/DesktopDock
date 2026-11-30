@@ -141,6 +141,56 @@ namespace DesktopDock.Services
         [DllImport("user32.dll")]
         public static extern IntPtr GetForegroundWindow();
 
+        // ── 删除到回收站 ──
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct SHFILEOPSTRUCT
+        {
+            public IntPtr hwnd;
+            public uint wFunc;
+            [MarshalAs(UnmanagedType.LPWStr)] public string pFrom;
+            [MarshalAs(UnmanagedType.LPWStr)] public string pTo;
+            public ushort fFlags;
+            public bool fAnyOperationsAborted;
+            public IntPtr hNameMappings;
+            [MarshalAs(UnmanagedType.LPWStr)] public string lpszProgressTitle;
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern int SHFileOperation(ref SHFILEOPSTRUCT lpFileOp);
+
+        /// <summary>删除到回收站（可撤销）。失败返回 false。</summary>
+        public static bool DeleteToRecycleBin(string path)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(path)) return false;
+
+                var op = new SHFILEOPSTRUCT
+                {
+                    wFunc = 3,                       // FO_DELETE
+                    pFrom = path + "\0\0",           // 双 \0 结尾
+                    fFlags = 0x0040 | 0x0010 | 0x0400 | 0x4000
+                             // FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_WANTNUKEWARNING
+                };
+
+                int code = SHFileOperation(ref op);
+                if (code != 0)
+                {
+                    SettingsStore.Log("回收站删除失败 code=" + code + " path=" + path);
+                    return false;
+                }
+                return !op.fAnyOperationsAborted;
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("回收站删除异常: " + ex.Message);
+                return false;
+            }
+        }
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 

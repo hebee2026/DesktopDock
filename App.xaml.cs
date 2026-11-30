@@ -460,7 +460,8 @@ namespace DesktopDock
                 bool inside = pt.X >= r.Left - 6 && pt.X <= r.Right + 10
                               && pt.Y >= r.Top - 10 && pt.Y <= r.Bottom + 10;
 
-                if (inside || _dock.Pinned)
+                // 拖文件进来时、或者前台是资源管理器/任务管理器时，不自动收回
+                if (inside || _dock.Pinned || _dock.FileDragActive || IsFileManagerForeground())
                 {
                     _leaveSince = 0;
                 }
@@ -475,6 +476,26 @@ namespace DesktopDock
                     }
                 }
             }
+        }
+
+        /// <summary>前台是不是资源管理器 / 任务管理器（拖动文件时别把面板收走）</summary>
+        private static bool IsFileManagerForeground()
+        {
+            try
+            {
+                IntPtr h = Native.GetForegroundWindow();
+                if (h == IntPtr.Zero) return false;
+
+                Native.GetWindowThreadProcessId(h, out uint pid);
+                if (pid == 0) return false;
+
+                using (var p = System.Diagnostics.Process.GetProcessById((int)pid))
+                {
+                    string name = p.ProcessName.ToLowerInvariant();
+                    return name == "explorer" || name == "taskmgr" || name == "7zfm" || name == "winrar";
+                }
+            }
+            catch { return false; }
         }
 
         private void Summon()

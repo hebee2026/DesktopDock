@@ -10,6 +10,8 @@
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
 
     <!-- 没有任何底板：字直接落在壁纸上。字色由壁纸明暗自动决定（见代码里的 ApplyPalette） -->
+    <!-- CardBorder 平时透明，只有"卡片式"时钟才显示底色 -->
+    <Border x:Name="CardBorder" CornerRadius="16" Padding="0" Background="Transparent">
     <StackPanel x:Name="Stack" HorizontalAlignment="Right" Margin="0">
         <StackPanel x:Name="TimeRow" Orientation="Horizontal" HorizontalAlignment="Right">
             <TextBlock x:Name="TimeText" Text="--:--" FontWeight="SemiBold" />
@@ -21,4 +23,5 @@
 
         <TextBlock x:Name="WeekdayText" Text="" HorizontalAlignment="Right" Margin="0,1,0,0" />
     </StackPanel>
+    </Border>
 </Window>

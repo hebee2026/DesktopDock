@@ -50,9 +50,16 @@ namespace DesktopDock.Services
     {
         private static string CachePath => System.IO.Path.Combine(SettingsStore.DataDir, "weather.json");
 
+        // 主源（open-meteo）在国内经常超时，超时设短一点，失败了快速切备用源
         private readonly System.Net.Http.HttpClient _http = new System.Net.Http.HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(12)
+            Timeout = TimeSpan.FromSeconds(8)
+        };
+
+        // 备用源（wttr.in）首次可能慢，给长一点
+        private readonly System.Net.Http.HttpClient _backupHttp = new System.Net.Http.HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(20)
         };
 
         private string _lastGeoQuery;
@@ -63,6 +70,7 @@ namespace DesktopDock.Services
             try
             {
                 _http.DefaultRequestHeaders.UserAgent.ParseAdd("DesktopDock/1.0");
+                _backupHttp.DefaultRequestHeaders.UserAgent.ParseAdd("DesktopDock/1.0");
             }
             catch
             {
@@ -93,6 +101,22 @@ namespace DesktopDock.Services
             }
             catch (Exception ex)
             {
+                SettingsStore.Log("open-meteo 失败，改用备用天气源: " + ex.Message);
+
+                try
+                {
+                    var backup = await FetchFromWttrAsync(settings).ConfigureAwait(false);
+                    if (backup != null)
+                    {
+                        SaveCache(backup);
+                        return backup;
+                    }
+                }
+                catch (Exception ex2)
+                {
+                    SettingsStore.Log("备用天气源也失败: " + ex2.Message);
+                }
+
                 var cached = LoadCache();
                 if (cached != null)
                 {
@@ -112,24 +136,142 @@ namespace DesktopDock.Services
             if (_lastGeo != null && string.Equals(_lastGeoQuery, city, StringComparison.OrdinalIgnoreCase))
                 return _lastGeo;
 
-            string url = "https://geocoding-api.open-meteo.com/v1/search?name="
-                         + Uri.EscapeDataString(city) + "&count=1&language=zh&format=json";
-            string json = await _http.GetStringAsync(url).ConfigureAwait(false);
-            using (var doc = JsonDocument.Parse(json))
-            {
-                if (!doc.RootElement.TryGetProperty("results", out var results) || results.GetArrayLength() == 0)
-                    return null;
+            // 中文城市名有时必须带后缀（"漳州"查不到，"漳州市"才行）
+            string[] candidates = { city, city + "市", city + "区", city + "县" };
+            JsonDocument doc = null;
+            JsonElement results = default;
+            bool found = false;
 
+            foreach (string candidate in candidates)
+            {
+                string tryUrl = "https://geocoding-api.open-meteo.com/v1/search?name="
+                    + Uri.EscapeDataString(candidate) + "&count=1&language=zh&format=json";
+                try
+                {
+                    string body = await _http.GetStringAsync(tryUrl).ConfigureAwait(false);
+                    doc?.Dispose();
+                    doc = JsonDocument.Parse(body);
+                    if (doc.RootElement.TryGetProperty("results", out var rr) && rr.GetArrayLength() > 0)
+                    {
+                        results = rr;
+                        found = true;
+                        break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    SettingsStore.Log("天气：地理编码失败(" + candidate + "): " + ex.Message);
+                }
+            }
+
+            if (!found)
+            {
+                SettingsStore.Log("天气：找不到城市 " + city);
+                doc?.Dispose();
+                return null;
+            }
+
+            using (doc)
+            {
                 var r = results[0];
                 double lat = r.GetProperty("latitude").GetDouble();
                 double lon = r.GetProperty("longitude").GetDouble();
                 string name = r.TryGetProperty("name", out var n) ? n.GetString() : city;
-                string region = r.TryGetProperty("admin1", out var a1) ? a1.GetString() : (r.TryGetProperty("country", out var c) ? c.GetString() : "");
+                string region = r.TryGetProperty("admin1", out var a1) ? a1.GetString()
+                    : (r.TryGetProperty("country", out var c) ? c.GetString() : "");
 
                 var result = (lat, lon, name, region);
                 _lastGeoQuery = city;
                 _lastGeo = result;
                 return result;
+            }
+        }
+
+        /// <summary>
+        /// 备用源：wttr.in（国内可用）。返回 null 表示拿不到。
+        /// 天气代码从 WW 映射到 open-meteo 的 WMO 码，图标才能复用。
+        /// </summary>
+        private async Task<WeatherInfo> FetchFromWttrAsync(AppSettings settings)
+        {
+            string city = (settings.WeatherCity ?? "").Trim();
+            if (city.Length == 0) city = "Shanghai";
+
+            string url = "https://wttr.in/" + Uri.EscapeDataString(city) + "?format=j1&lang=zh";
+            string body = await _backupHttp.GetStringAsync(url).ConfigureAwait(false);
+
+            using (var doc = JsonDocument.Parse(body))
+            {
+                if (!doc.RootElement.TryGetProperty("current_condition", out var arr) || arr.GetArrayLength() == 0)
+                    return null;
+
+                var cur = arr[0];
+
+                var info = new WeatherInfo
+                {
+                    City = city,
+                    Region = "",
+                    UpdatedAt = DateTime.Now,
+                    Temp = GetWttrDouble(cur, "temp_C"),
+                    Feels = GetWttrDouble(cur, "FeelsLikeC"),
+                    Humidity = (int)Math.Round(GetWttrDouble(cur, "humidity")),
+                    Wind = GetWttrDouble(cur, "windspeedKmph"),
+                    Code = WwToWmo((int)Math.Round(GetWttrDouble(cur, "weatherCode"))),
+                    IsDay = true
+                };
+
+                // 今日/未来几天
+                if (doc.RootElement.TryGetProperty("weather", out var days))
+                {
+                    foreach (var d in days.EnumerateArray())
+                    {
+                        if (info.Daily.Count >= 5) break;
+                        double max = 0, min = 0;
+                        try { max = double.Parse(d.GetProperty("maxtempC").GetString(), CultureInfo.InvariantCulture); } catch { }
+                        try { min = double.Parse(d.GetProperty("mintempC").GetString(), CultureInfo.InvariantCulture); } catch { }
+                        info.Daily.Add(new DesktopDock.Models.DailyWeather
+                        {
+                            Label = (info.Daily.Count == 0 ? "今天" : "+" + info.Daily.Count + "天"),
+                            Max = max,
+                            Min = min,
+                            Code = 0
+                        });
+                    }
+                }
+
+                if (info.Daily.Count > 0)
+                {
+                    info.High = info.Daily[0].Max;
+                    info.Low = info.Daily[0].Min;
+                }
+
+                SettingsStore.Log("天气已用备用源获取: " + city + " " + info.Temp + "°C");
+                return info;
+            }
+        }
+
+        private static double GetWttrDouble(JsonElement e, string name)
+        {
+            if (!e.TryGetProperty(name, out var p)) return 0;
+            if (p.ValueKind == JsonValueKind.Number) return p.GetDouble();
+            if (p.ValueKind == JsonValueKind.String && double.TryParse(p.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out double v)) return v;
+            return 0;
+        }
+
+        /// <summary>WorldWeatherOnline 代码 → WMO 代码（够用即可）</summary>
+        private static int WwToWmo(int ww)
+        {
+            switch (ww)
+            {
+                case 113: return 0;                    // 晴
+                case 116: return 2;                    // 多云
+                case 119: case 122: return 3;          // 阴
+                case 143: case 248: case 260: return 45; // 雾
+                case 176: case 263: case 266: case 293: case 296: case 299:
+                case 302: case 305: case 308: case 353: case 356: case 359: return 61; // 雨
+                case 179: case 227: case 230: case 323: case 326: case 329:
+                case 332: case 335: case 338: case 368: case 371: return 71;           // 雪
+                case 200: case 386: case 389: case 392: case 395: return 95;            // 雷
+                default: return 3;
             }
         }
 

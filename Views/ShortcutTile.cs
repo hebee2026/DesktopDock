@@ -21,6 +21,7 @@ namespace DesktopDock.Views
 
         public event EventHandler Activated;
 
+
         public ShortcutTile(ShortcutItem item, double width, double iconSize, double nameSize, FontFamily font)
         {
             Item = item;

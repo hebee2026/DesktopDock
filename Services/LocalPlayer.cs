@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows.Media;
+using NAudio.Wave;
 using System.Windows.Threading;
 
 namespace DesktopDock.Services
@@ -118,8 +119,34 @@ namespace DesktopDock.Services
 
             _player.MediaFailed += (s, e) =>
             {
-                SettingsStore.Log("本地播放失败(" + Path.GetFileName(CurrentPath) + "): "
+                string file = CurrentPath;
+                SettingsStore.Log("本地播放失败(" + Path.GetFileName(file) + "): "
                                   + (e.ErrorException?.Message ?? "格式不支持"));
+
+                // WMA / OGG 这类系统解码器不一定齐，转成 WAV 再播一次
+                if (!_fallbackTried)
+                {
+                    _fallbackTried = true;
+                    string wav = TryConvertToWav(file);
+                    if (wav != null)
+                    {
+                        try
+                        {
+                            SettingsStore.Log("已转码为 WAV 重试: " + Path.GetFileName(wav));
+                            _player.Open(new Uri(wav));
+                            _player.Play();
+                            IsPlaying = true;
+                            Failed = false;
+                            Notify();
+                            return;
+                        }
+                        catch (Exception ex2)
+                        {
+                            SettingsStore.Log("WAV 重试失败: " + ex2.Message);
+                        }
+                    }
+                }
+
                 IsPlaying = false;
                 Failed = true;
                 Notify();
@@ -134,6 +161,60 @@ namespace DesktopDock.Services
                 if (HasTrack) Notify();
             };
             _timer.Start();
+        }
+
+        private bool _fallbackTried;
+
+        // 静态 Random：每次 new Random() 在极短时间内种子相同，会重复同一首
+        private static readonly Random _rng = new Random();
+
+        // 最近播过的曲目下标，随机时避开，避免"随机等于循环同几首"
+        private readonly Queue<int> _recent = new Queue<int>();
+
+        /// <summary>
+        /// 把系统解不了的格式（OGG / WMA / M4A…）转成 WAV 缓存起来。
+        /// OGG/OPUS 用 Vorbis 解码器，其它交给 MediaFoundation。返回缓存文件路径，失败返回 null。
+        /// </summary>
+        private static string TryConvertToWav(string src)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(src) || !File.Exists(src)) return null;
+
+                string cache = Path.Combine(Path.GetTempPath(), "DesktopDock", "wavcache");
+                Directory.CreateDirectory(cache);
+
+                var info = new FileInfo(src);
+                string safe = string.Join("_", Path.GetFileNameWithoutExtension(src).Split(Path.GetInvalidFileNameChars()));
+                string outPath = Path.Combine(cache, safe + "_" + info.Length + ".wav");
+
+                if (File.Exists(outPath) && new FileInfo(outPath).Length > 44)
+                    return outPath;
+
+                string ext = Path.GetExtension(src).ToLowerInvariant();
+                WaveStream reader;
+
+                if (ext == ".ogg" || ext == ".oga" || ext == ".opus")
+                    reader = new NAudio.Vorbis.VorbisWaveReader(src);
+                else
+                    reader = new MediaFoundationReader(src);
+
+                using (reader)
+                using (var writer = new WaveFileWriter(outPath, reader.WaveFormat))
+                {
+                    byte[] buffer = new byte[16384];
+                    int read;
+                    while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+                        writer.Write(buffer, 0, read);
+                }
+
+                return outPath;
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("转码失败(" + Path.GetFileName(src) + "): " + ex.Message);
+                return null;
+            }
         }
 
         public TimeSpan Position => _player.Position;
@@ -208,6 +289,8 @@ namespace DesktopDock.Services
             try
             {
                 Index = index;
+                PushRecent(index);
+                _fallbackTried = false;
                 _durationKnown = false;
                 Duration = TimeSpan.Zero;
                 IsPlaying = true;
@@ -226,16 +309,34 @@ namespace DesktopDock.Services
             }
         }
 
-        /// <summary>随机下一首（不会立刻重复当前这首）</summary>
+        /// <summary>记录最近播放，随机时用来避开</summary>
+        private void PushRecent(int index)
+        {
+            _recent.Enqueue(index);
+            int keep = Math.Max(1, Math.Min(12, Tracks.Count / 4));
+            while (_recent.Count > keep) _recent.Dequeue();
+        }
+
+        /// <summary>随机下一首：避开当前这首和最近播过的若干首</summary>
         public void PlayRandomNext()
         {
             if (Tracks.Count == 0) return;
             if (Tracks.Count == 1) { Play(0); return; }
 
-            var rnd = new Random();
             int next = Index;
-            for (int i = 0; i < 20 && next == Index; i++)
-                next = rnd.Next(Tracks.Count);
+            for (int tries = 0; tries < 200; tries++)
+            {
+                int candidate = _rng.Next(Tracks.Count);
+                if (candidate == Index) continue;
+                if (_recent.Contains(candidate)) continue;
+                next = candidate;
+                break;
+            }
+
+            // 兜底：实在避不开（曲库太小）就随便挑一首不同的
+            if (next == Index)
+                next = (Index + 1 + _rng.Next(Tracks.Count - 1)) % Tracks.Count;
+
             Play(next);
         }
 
@@ -291,6 +392,10 @@ namespace DesktopDock.Services
         public void Next()
         {
             if (Tracks.Count == 0) return;
+
+            // 随机模式下，点「下一首」也应该是随机，而不是顺序往后挪
+            if (Mode == PlayMode.Shuffle) { PlayRandomNext(); return; }
+
             Play((Index + 1) % Tracks.Count);
         }
 

@@ -36,6 +36,7 @@ namespace DesktopDock.Views
         private readonly ComboBox _fontMusic = new ComboBox();
         private readonly ComboBox _fontLyric = new ComboBox();
         private readonly ComboBox _fontBeat = new ComboBox();
+        private readonly ComboBox _playerStyle = new ComboBox();
         private readonly CheckBox _wPerf = new CheckBox { Content = "性能块" };
         private readonly CheckBox _wMusic = new CheckBox { Content = "播放器" };
         private readonly CheckBox _wLyrics = new CheckBox { Content = "歌词" };
@@ -46,6 +47,7 @@ namespace DesktopDock.Views
         private readonly CheckBox _wDisk = new CheckBox { Content = "磁盘（DISK 行）" };
         private readonly CheckBox _wGpu0 = new CheckBox { Content = "GPU0（核显）" };
         private readonly CheckBox _wGpu1 = new CheckBox { Content = "GPU1（独显）" };
+        private readonly CheckBox _swapGpu = new CheckBox { Content = "交换 GPU0 / GPU1（显示反了就勾）" };
         private readonly TextBox _clockMain = new TextBox();
         private readonly TextBox _clockSub = new TextBox();
 
@@ -200,6 +202,19 @@ namespace DesktopDock.Views
             _clockStyle.Items.Add("竖排（时分上下）");
             _clockStyle.Items.Add("极简（只显示时间）");
             _clockStyle.Items.Add("大字（时间放大）");
+            _clockStyle.Items.Add("卡片式（带底板）");
+            _clockStyle.Items.Add("居中（日期也居中）");
+            _clockStyle.Items.Add("大日期（日期为主）");
+
+            _playerStyle.Height = 28;
+            _playerStyle.Foreground = Brushes.Black;
+            _playerStyle.Background = Brushes.White;
+            _playerStyle.ItemContainerStyle = itemStyle;
+            _playerStyle.Items.Add("经典（小封面）");
+            _playerStyle.Items.Add("极简（无封面）");
+            _playerStyle.Items.Add("大封面");
+            panel.Children.Add(Label("播放器样式", 12));
+            panel.Children.Add(_playerStyle);
             panel.Children.Add(_clockStyle);
 
             panel.Children.Add(Label("时间组件配色", 14));
@@ -210,7 +225,7 @@ namespace DesktopDock.Views
             panel.Children.Add(Row("日期/秒", _clockSub, true));
 
             panel.Children.Add(Label("组件开关", 14));
-            foreach (var cb in new[] { _wPerf, _wMusic, _wLyrics, _wBeat, _wCpu, _wRam, _wGpu, _wDisk, _wGpu0, _wGpu1 })
+            foreach (var cb in new[] { _wPerf, _wMusic, _wLyrics, _wBeat, _wCpu, _wRam, _wGpu, _wDisk, _wGpu0, _wGpu1, _swapGpu })
             {
                 cb.Margin = new Thickness(18, 0, 0, 5);
                 cb.Foreground = BodyText;
@@ -501,6 +516,7 @@ namespace DesktopDock.Views
             _lyricAuto.IsChecked = _s.HudLyricAutoRefresh;
 
             _clockStyle.SelectedIndex = _s.WidgetStyle;
+            _playerStyle.SelectedIndex = _s.HudPlayerStyle;
             if (_clockStyle.SelectedIndex < 0) _clockStyle.SelectedIndex = 0;
             _clockCustom.IsChecked = _s.WidgetCustomColors;
             _wPerf.IsChecked = _s.InfoHudShowPerf;
@@ -511,6 +527,7 @@ namespace DesktopDock.Views
             _wRam.IsChecked = _s.HudShowRam;
             _wGpu.IsChecked = _s.HudShowGpu;
             _wDisk.IsChecked = _s.HudShowDisk;
+            _swapGpu.IsChecked = _s.SwapGpu;
             _wGpu0.IsChecked = _s.HudShowGpu0;
             _wGpu1.IsChecked = _s.HudShowGpu1;
             _clockMain.Text = _s.WidgetTextColor;
@@ -581,11 +598,13 @@ namespace DesktopDock.Views
                 if (!_loading && _clockStyle.SelectedIndex >= 0) _s.WidgetStyle = _clockStyle.SelectedIndex;
             };
             _clockCustom.Click += (s, e) => { if (!_loading) _s.WidgetCustomColors = _clockCustom.IsChecked == true; };
+            _playerStyle.SelectionChanged += (s, e) => { if (!_loading && _playerStyle.SelectedIndex >= 0) _s.HudPlayerStyle = _playerStyle.SelectedIndex; };
             _wPerf.Click += (s, e) => { if (!_loading) _s.InfoHudShowPerf = _wPerf.IsChecked == true; };
             _wMusic.Click += (s, e) => { if (!_loading) _s.InfoHudShowMusic = _wMusic.IsChecked == true; };
             _wLyrics.Click += (s, e) => { if (!_loading) _s.HudShowLyrics = _wLyrics.IsChecked == true; };
             _wBeat.Click += (s, e) => { if (!_loading) _s.HudShowBeat = _wBeat.IsChecked == true; };
             _wDisk.Click += (s, e) => { if (!_loading) _s.HudShowDisk = _wDisk.IsChecked == true; };
+            _swapGpu.Click += (s, e) => { if (!_loading) _s.SwapGpu = _swapGpu.IsChecked == true; };
             _wCpu.Click += (s, e) => { if (!_loading) _s.HudShowCpu = _wCpu.IsChecked == true; };
             _wRam.Click += (s, e) => { if (!_loading) _s.HudShowRam = _wRam.IsChecked == true; };
             _wGpu.Click += (s, e) => { if (!_loading) _s.HudShowGpu = _wGpu.IsChecked == true; };

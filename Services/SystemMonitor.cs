@@ -44,6 +44,9 @@ namespace DesktopDock.Services
         private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
         public static double CpuPercent { get; private set; }
+
+        /// <summary>两块显卡的显示顺序反了就把这个打开</summary>
+        public static bool SwapGpuOrder { get; set; }
         public static double RamPercent { get; private set; }
         public static double GpuPercent { get; private set; }
 
@@ -62,6 +65,11 @@ namespace DesktopDock.Services
         private static PerformanceCounter[] _gpuCounters = Array.Empty<PerformanceCounter>();
         private static string[] _gpuInstances = Array.Empty<string>();
         private static DateTime _gpuSyncAt = DateTime.MinValue;
+        private static DateTime _gpuLogAt = DateTime.MinValue;
+
+        // 每个适配器见过的最高占用：用来把"Microsoft Basic Render Driver"这类幽灵适配器筛掉
+        private static readonly Dictionary<string, double> _luidPeak =
+            new Dictionary<string, double>(StringComparer.Ordinal);
 
         public static void Sample()
         {
@@ -139,27 +147,56 @@ namespace DesktopDock.Services
                 }
 
                 // 实例名形如 pid_1234_luid_0x00000000_0x0000F6AC_phys_0_eng_0_engtype_3D
-                // 同一个 LUID = 同一块显卡，按 LUID 汇总就能拆成 GPU0 / GPU1
+                // 同一个 LUID = 同一块显卡。注意：任务管理器显示的是"最忙的那个引擎"，
+                // 不是所有引擎相加（相加会轻松超过 100%）。
                 var byLuid = new Dictionary<string, double>(StringComparer.Ordinal);
                 for (int i = 0; i < _gpuCounters.Length; i++)
                 {
                     double v = 0;
                     try { v = _gpuCounters[i].NextValue(); }
                     catch { continue; }
+                    if (v < 0 || v > 100) continue;
 
                     string key = LuidKey(_gpuInstances[i]);
-                    if (!byLuid.ContainsKey(key)) byLuid[key] = 0;
-                    byLuid[key] += v;
+                    if (!byLuid.TryGetValue(key, out double prev)) byLuid[key] = v;
+                    else if (v > prev) byLuid[key] = v;      // 取最大，不求和
                 }
 
-                double sum = 0;
-                foreach (var kv in byLuid) sum += kv.Value;
-                GpuPercent = Math.Max(0, Math.Min(100, sum));
+
+                // 每 30 秒打一条诊断日志：哪个 LUID 现在多少，便于确认哪块是哪块
+                if ((DateTime.Now - _gpuLogAt).TotalSeconds > 30)
+                {
+                    _gpuLogAt = DateTime.Now;
+                    var sb = new System.Text.StringBuilder("GPU 采样:");
+                    foreach (var kv in byLuid)
+                        sb.Append("  " + kv.Key + "=" + Math.Round(kv.Value, 1) + "%(峰" + Math.Round(_luidPeak.TryGetValue(kv.Key, out double pv) ? pv : 0, 1) + ")");
+                    SettingsStore.Log(sb.ToString());
+                }
+
+                // 按"历史峰值"排序：真实显卡峰值高，幽灵适配器永远是 0
+                foreach (var kv in byLuid)
+                {
+                    if (!_luidPeak.TryGetValue(kv.Key, out double pk) || kv.Value > pk)
+                        _luidPeak[kv.Key] = kv.Value;
+                }
 
                 var keys = new List<string>(byLuid.Keys);
-                keys.Sort(StringComparer.Ordinal);
-                Gpu0Percent = keys.Count > 0 ? Math.Max(0, Math.Min(100, byLuid[keys[0]])) : 0;
-                Gpu1Percent = keys.Count > 1 ? Math.Max(0, Math.Min(100, byLuid[keys[1]])) : 0;
+                keys.Sort((x, y) =>
+                {
+                    double px = _luidPeak.TryGetValue(x, out double a1) ? a1 : 0;
+                    double py = _luidPeak.TryGetValue(y, out double b1) ? b1 : 0;
+                    if (Math.Abs(px - py) > 0.01) return py.CompareTo(px);   // 峰值大的在前
+                    return string.CompareOrdinal(x, y);
+                });
+
+                double a = keys.Count > 0 ? Math.Max(0, Math.Min(100, byLuid[keys[0]])) : 0;
+                double b = keys.Count > 1 ? Math.Max(0, Math.Min(100, byLuid[keys[1]])) : 0;
+
+                if (SwapGpuOrder) { Gpu0Percent = b; Gpu1Percent = a; }
+                else { Gpu0Percent = a; Gpu1Percent = b; }
+
+                // 总占用 = 两块真卡之和，上限 200
+                GpuPercent = Math.Max(0, Math.Min(200, Gpu0Percent + Gpu1Percent));
             }
             catch (Exception ex)
             {

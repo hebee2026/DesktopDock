@@ -239,6 +239,16 @@ namespace DesktopDock.Models
 
         public bool HudShowCpu { get => _hudShowCpu; set => Set(ref _hudShowCpu, value); }
 
+        private bool _swapGpu;
+
+        /// <summary>GPU0 / GPU1 显示顺序对调（不同机器枚举顺序不同）</summary>
+        public bool SwapGpu { get => _swapGpu; set => Set(ref _swapGpu, value); }
+
+        private int _hudPlayerStyle;
+
+        /// <summary>播放器样式：0 经典 / 1 极简（无封面）/ 2 大封面</summary>
+        public int HudPlayerStyle { get => _hudPlayerStyle; set => Set(ref _hudPlayerStyle, Math.Max(0, Math.Min(2, value))); }
+
         private double _playerVolume = 0.8;
         private int _playerMode = 0;
 
@@ -255,6 +265,7 @@ namespace DesktopDock.Models
         /// <summary>歌词块开关</summary>
         public bool HudShowLyrics { get => _hudShowLyrics; set => Set(ref _hudShowLyrics, value); }
         private bool _hudLyricAutoRefresh = true;
+
 
         /// <summary>歌词索引自动重扫（关掉后只在换歌或手动刷新时读）</summary>
         public bool HudLyricAutoRefresh { get => _hudLyricAutoRefresh; set => Set(ref _hudLyricAutoRefresh, value); }

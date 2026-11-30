@@ -49,9 +49,27 @@ namespace DesktopDock.Views
         private bool _hasForecast;
         private bool _weatherBusy;
         private bool _glassReady;
+
+        // 从面板里把文件拖出去（拖到资源管理器 / 其他程序）
+        private ShortcutTile _dragOutTile;
+        private Point _dragOutStart;
+        private bool _dragOutArmed;
+
+        /// <summary>正在从资源管理器拖文件进来（此时不要自动收回）</summary>
+        public bool FileDragActive { get; private set; }
         private DateTime _lastWeatherFetch = DateTime.MinValue;
         private WeatherInfo _weatherInfo;
         private ScreenInfo _mon = ScreenInfo.Primary;
+        /// <summary>每个分类标题 → 它下面包含的磁贴（搜索过滤时用来隐藏空分类）</summary>
+        private readonly Dictionary<Border, List<ShortcutTile>> _sections =
+            new Dictionary<Border, List<ShortcutTile>>();
+
+        private readonly Dictionary<Border, TextBlock> _headerText = new Dictionary<Border, TextBlock>();
+        private readonly HashSet<Border> _expanded = new HashSet<Border>();
+
+
+        private const int PreviewPerGroup = 4;
+
         private string _folderPath;
         private string _folderRoot;
 
@@ -62,6 +80,21 @@ namespace DesktopDock.Views
 
             // 允许把文件从资源管理器拖进来（默认复制，按住 Shift 是移动）
             AllowDrop = true;
+
+
+            ShortcutPanel.PreviewMouseLeftButtonDown += OnTileDragOutDown;
+            ShortcutPanel.PreviewMouseMove += OnTileDragOutMove;
+            ShortcutPanel.PreviewMouseLeftButtonUp += (s, e) => { _dragOutArmed = false; _dragOutTile = null; };
+
+            // 文件夹视图里的条目同样可以拖出去
+            FolderPanel.PreviewMouseLeftButtonDown += OnTileDragOutDown;
+            FolderPanel.PreviewMouseMove += OnTileDragOutMove;
+            FolderPanel.PreviewMouseLeftButtonUp += (s, e) => { _dragOutArmed = false; _dragOutTile = null; };
+
+            DragEnter += (s, e) =>
+            {
+                if (e.Data.GetDataPresent(DataFormats.FileDrop)) FileDragActive = true;
+            };
             DragOver += OnPanelDragOver;
             DragLeave += OnPanelDragLeave;
             Drop += OnPanelDrop;
@@ -250,34 +283,35 @@ namespace DesktopDock.Views
 
         // ───────────────────────── 拖放 ─────────────────────────
 
+        /// <summary>拖文件经过面板时给一点视觉提示（只改透明度，不动布局，不会抖）</summary>
+        private void ShellBorderHint(bool on)
+        {
+            try
+            {
+                Shell.Opacity = on ? 0.94 : 1.0;
+            }
+            catch { }
+        }
+
         private void OnPanelDragOver(object sender, DragEventArgs e)
         {
-            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            bool files = e.Data.GetDataPresent(DataFormats.FileDrop);
+            e.Effects = files ? DragDropEffects.Copy : DragDropEffects.None;
             e.Handled = true;
             ShellBorderHint(true);
+
         }
 
         private void OnPanelDragLeave(object sender, DragEventArgs e)
         {
             ShellBorderHint(false);
-        }
-
-        /// <summary>拖进来时把面板描边点亮一点，给个视觉反馈</summary>
-        private void ShellBorderHint(bool on)
-        {
-            try
-            {
-                Shell.BorderBrush = on
-                    ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x66, 0xE8, 0xC7, 0x9B))
-                    : (System.Windows.Media.Brush)new System.Windows.Media.SolidColorBrush(
-                        System.Windows.Media.Color.FromArgb(0x2B, 0xFF, 0xFF, 0xFF));
-            }
-            catch { }
+            FileDragActive = false;
         }
 
         private void OnPanelDrop(object sender, DragEventArgs e)
         {
             ShellBorderHint(false);
+            FileDragActive = false;
             if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
 
             string[] paths = (string[])e.Data.GetData(DataFormats.FileDrop);
@@ -320,7 +354,10 @@ namespace DesktopDock.Views
             }
 
             SettingsStore.Log("拖入完成 成功=" + done + " 失败=" + failed);
-            _scanner.ScheduleReload();
+
+            // 直接重扫一次：只靠文件监听器的去抖要等好几百毫秒，
+            // 而且某些情况下（自己的进程写入）监听器不一定立刻回调
+            if (done > 0) RefreshShortcuts();
         }
 
         /// <summary>重名时自动加 (2)(3)…</summary>
@@ -776,14 +813,27 @@ namespace DesktopDock.Views
             FontFamily ff = ResolveFont(_s.FontFamilyName);
             double tileWidth = ComputeTileWidth(ShortcutPanel);
 
-            foreach (ShortcutItem item in _items)
+            foreach (var group in GroupByKind(_items))
             {
-                var tile = new ShortcutTile(item, tileWidth, _s.ShortcutIconSize, _s.ShortcutNameFontSize, ff);
-                ShortcutItem captured = item;
-                tile.Activated += (s, e) => Launch(captured);
-                item.Tile = tile;
-                _tiles.Add(tile);
-                ShortcutPanel.Children.Add(tile);
+                if (group.Value.Count == 0) continue;
+
+                Border header = MakeSectionHeader(group.Key, group.Value.Count);
+                ShortcutPanel.Children.Add(header);
+
+                var sectionTiles = new List<ShortcutTile>();
+                foreach (ShortcutItem item in group.Value)
+                {
+                    var tile = new ShortcutTile(item, tileWidth, _s.ShortcutIconSize, _s.ShortcutNameFontSize, ff);
+                    ShortcutItem captured = item;
+                    tile.Activated += (s, e) => Launch(captured);
+                    AttachTileMenu(tile);
+                    item.Tile = tile;
+                    _tiles.Add(tile);
+                    sectionTiles.Add(tile);
+                    ShortcutPanel.Children.Add(tile);
+                }
+
+                _sections[header] = sectionTiles;
             }
 
             ApplyFilter();
@@ -796,6 +846,139 @@ namespace DesktopDock.Views
                 LayoutTiles();
                 LogTileBounds();
             }), DispatcherPriority.Loaded);
+        }
+
+        private static readonly string[] DocExt =
+            { ".txt", ".md", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".csv", ".rtf", ".json", ".xml", ".log" };
+        private static readonly string[] ImgExt =
+            { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".ico", ".psd" };
+        private static readonly string[] MediaExt =
+            { ".mp3", ".flac", ".wav", ".ogg", ".opus", ".m4a", ".aac", ".wma", ".mp4", ".mkv", ".avi", ".mov", ".webm" };
+        private static readonly string[] AppExt =
+            { ".lnk", ".url", ".appref-ms", ".exe", ".bat", ".cmd", ".ps1", ".msc", ".msi" };
+
+        /// <summary>按「文件夹 / 程序 / 文档 / 图片 / 媒体 / 其他」分组，保持原顺序</summary>
+        private static List<KeyValuePair<string, List<ShortcutItem>>> GroupByKind(List<ShortcutItem> items)
+        {
+            var order = new[] { "文件夹", "程序", "文档", "图片", "媒体", "其他" };
+            var map = new Dictionary<string, List<ShortcutItem>>();
+            foreach (string k in order) map[k] = new List<ShortcutItem>();
+
+            foreach (ShortcutItem it in items)
+            {
+                string ext = (Path.GetExtension(it.Path) ?? "").ToLowerInvariant();
+                string key;
+                if (it.IsFolder) key = "文件夹";
+                else if (AppExt.Contains(ext)) key = "程序";
+                else if (DocExt.Contains(ext)) key = "文档";
+                else if (ImgExt.Contains(ext)) key = "图片";
+                else if (MediaExt.Contains(ext)) key = "媒体";
+                else if (ext == ".blend" || ext == ".fbx" || ext == ".obj") key = "其他";
+                else key = "其他";
+
+                map[key].Add(it);
+            }
+
+            var result = new List<KeyValuePair<string, List<ShortcutItem>>>();
+            foreach (string k in order)
+                if (map[k].Count > 0) result.Add(new KeyValuePair<string, List<ShortcutItem>>(k, map[k]));
+            return result;
+        }
+
+        /// <summary>分类标题条：整行宽度（WrapPanel 里靠宽度强制换行）</summary>
+        private Border MakeSectionHeader(string title, int count)
+        {
+            var text = new TextBlock
+            {
+                Text = title + "  ·  " + count,
+                FontSize = Math.Max(10, _s.ShortcutNameFontSize * 0.85),
+                Opacity = 0.55,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 0, 0)
+            };
+
+            var chevron = new TextBlock
+            {
+                Text = "\uE76C",
+                FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                FontSize = 9,
+                Opacity = 0.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 0, 10, 0)
+            };
+
+            var grid = new Grid();
+            grid.Children.Add(text);
+            grid.Children.Add(chevron);
+
+            var border = new Border
+            {
+                Height = 24,
+                CornerRadius = new CornerRadius(6),
+                Background = new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)),
+                Child = grid,
+                Margin = new Thickness(0, 8, 0, 2),
+                Width = Math.Max(120, ShortcutPanel.ActualWidth - 6),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Uid = title
+            };
+            border.Tag = chevron;
+            TextElement.SetFontFamily(border, ResolveFont(_s.FontFamilyName));
+            border.MouseLeftButtonUp += (s, e) => ToggleSection(border);
+
+            _headerText[border] = text;
+            return border;
+        }
+
+        /// <summary>点标题：展开这一组，并把其它组收起（iOS 资源库的交互）</summary>
+        private void ToggleSection(Border header)
+        {
+            if (_expanded.Contains(header)) _expanded.Remove(header);
+            else
+            {
+                _expanded.Clear();
+                _expanded.Add(header);
+            }
+            ApplyTileVisibility();
+        }
+
+        /// <summary>按「搜索关键字 + 是否展开」统一算可见性，并更新标题文案</summary>
+        private void ApplyTileVisibility()
+        {
+            string query = (SearchBox.Text ?? string.Empty).Trim();
+
+            foreach (var sec in _sections)
+            {
+                bool expanded = _expanded.Contains(sec.Key);
+                bool anyVisible = false;
+
+                for (int i = 0; i < sec.Value.Count; i++)
+                {
+                    ShortcutTile tile = sec.Value[i];
+                    bool match = query.Length == 0
+                                 || tile.Item.DisplayName.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0
+                                 || tile.Item.Path.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+
+                    bool show = match && (expanded || query.Length > 0 || i < PreviewPerGroup);
+                    tile.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                    if (show) anyVisible = true;
+                }
+
+                sec.Key.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
+
+                int total = sec.Value.Count;
+                if (_headerText.TryGetValue(sec.Key, out TextBlock label))
+                {
+                    string suffix = expanded
+                        ? "  点标题收起"
+                        : (total > PreviewPerGroup && query.Length == 0 ? "  点标题展开" : "");
+                    label.Text = (sec.Key.Uid ?? "") + "  ·  " + total + suffix;
+                }
+
+                if (sec.Key.Tag is TextBlock chevron)
+                    chevron.Text = expanded ? "\uE70E" : "\uE76C";
+            }
         }
 
         /// <summary>把前几块磁贴的 DIP 坐标写进日志，便于自动化点击与排查</summary>
@@ -840,6 +1023,10 @@ namespace DesktopDock.Views
         /// <summary>窗口宽度或可视区变化后，仅调整磁贴宽度，不重建控件</summary>
         private void LayoutTiles()
         {
+            // 分类标题跟着面板宽度走（WrapPanel 靠"整行宽度"强制换行）
+            double headW = Math.Max(120, ShortcutPanel.ActualWidth - 6);
+            foreach (var key in _sections.Keys) key.Width = headW;
+
             if (_tiles.Count > 0)
             {
                 double width = ComputeTileWidth(ShortcutPanel);
@@ -1043,14 +1230,8 @@ namespace DesktopDock.Views
             string query = (SearchBox.Text ?? string.Empty).Trim();
             bool anyVisible = false;
 
-            foreach (ShortcutTile tile in _tiles)
-            {
-                bool show = query.Length == 0
-                            || tile.Item.DisplayName.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0
-                            || tile.Item.Path.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-                tile.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                if (show) anyVisible = true;
-            }
+            ApplyTileVisibility();
+            anyVisible = _tiles.Any(t => t.Visibility == Visibility.Visible);
 
             SearchHint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1075,6 +1256,152 @@ namespace DesktopDock.Views
             StatusText.Text = _items.Count == 0
                 ? "未发现桌面项目"
                 : string.Format("共 {0} 项 · {1} 个文件夹", _items.Count, _items.Count(i => i.IsFolder));
+        }
+
+        // ───────────────────────── 拖出到外部 ─────────────────────────
+
+        private void OnTileDragOutDown(object sender, MouseButtonEventArgs e)
+        {
+            _dragOutTile = FindTile(e.OriginalSource as DependencyObject);
+            _dragOutStart = e.GetPosition(ShortcutPanel);
+            _dragOutArmed = _dragOutTile != null;
+        }
+
+        private void OnTileDragOutMove(object sender, MouseEventArgs e)
+        {
+            if (!_dragOutArmed || _dragOutTile == null) return;
+            if (e.LeftButton != MouseButtonState.Pressed) { _dragOutArmed = false; return; }
+
+            Point p = e.GetPosition(ShortcutPanel);
+            if (Math.Abs(p.X - _dragOutStart.X) < 8 && Math.Abs(p.Y - _dragOutStart.Y) < 8) return;
+
+            _dragOutArmed = false;
+            try
+            {
+                // 拖动一开始就把中转站叫出来：拖不动了可以随时丢进去
+                Views.TransitWindow.ShowTransit();
+
+                var data = new DataObject(DataFormats.FileDrop, new[] { _dragOutTile.Item.Path });
+                DragDrop.DoDragDrop(_dragOutTile, data, DragDropEffects.Copy | DragDropEffects.Move);
+                SettingsStore.Log("拖出: " + _dragOutTile.Item.Path);
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("拖出失败: " + ex.Message);
+            }
+            finally
+            {
+                _dragOutTile = null;
+            }
+        }
+
+        private ShortcutTile FindTile(DependencyObject source)
+        {
+            while (source != null && !(source is ShortcutTile))
+                source = VisualTreeHelper.GetParent(source);
+            return source as ShortcutTile;
+        }
+
+        // ───────────────────────── 底栏按钮 ─────────────────────────
+
+        private void TransitBtn_Click(object sender, RoutedEventArgs e)
+        {
+            Views.TransitWindow.ShowTransit();
+        }
+
+        private void RecycleBtn_Click(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo("explorer.exe", "shell:RecycleBinFolder") { UseShellExecute = true }); }
+            catch (Exception ex) { SettingsStore.Log("打开回收站失败: " + ex.Message); }
+        }
+
+        private void CollapseBtn_Click(object sender, RoutedEventArgs e)
+        {
+            CloseDock();
+        }
+
+        // ───────────────────────── 图标右键菜单 ─────────────────────────
+
+        /// <summary>给一个磁贴挂上右键菜单：打开 / 打开所在位置 / 重命名 / 删除到回收站</summary>
+        private void AttachTileMenu(ShortcutTile tile)
+        {
+            var menu = new ContextMenu();
+            ShortcutItem item = tile.Item;
+
+            MenuItem Make(string header, Action action)
+            {
+                var mi = new MenuItem { Header = header };
+                mi.Click += (s, e) => { try { action(); } catch (Exception ex) { SettingsStore.Log("菜单操作失败: " + ex.Message); } };
+                return mi;
+            }
+
+            menu.Items.Add(Make("打开", () => Launch(item)));
+            menu.Items.Add(Make("打开所在位置", () => OpenInExplorer(item.Path)));
+            menu.Items.Add(Make("重命名…", () => RenameItem(item)));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Make("删除到回收站", () => DeleteToRecycle(item)));
+
+            tile.ContextMenu = menu;
+        }
+
+        private void OpenInExplorer(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                    Process.Start(new ProcessStartInfo("explorer.exe", "\"" + path + "\"") { UseShellExecute = true });
+                else
+                    Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true });
+            }
+            catch (Exception ex) { SettingsStore.Log("打开所在位置失败: " + ex.Message); }
+        }
+
+        private void RenameItem(ShortcutItem item)
+        {
+            string current = Path.GetFileName(item.Path);
+            string input = PromptWindow.Ask(this, "重命名", "新名称（含扩展名）：", current);
+            if (string.IsNullOrWhiteSpace(input) || input == current) return;
+
+            try
+            {
+                string dir = Path.GetDirectoryName(item.Path);
+                string target = Path.Combine(dir, input);
+                if (File.Exists(target) || Directory.Exists(target))
+                {
+                    StatusText.Text = "已存在同名项目";
+                    return;
+                }
+
+                if (Directory.Exists(item.Path)) Directory.Move(item.Path, target);
+                else File.Move(item.Path, target);
+
+                SettingsStore.Log("重命名: " + current + " → " + input);
+                RefreshShortcuts();
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "重命名失败：" + ex.Message;
+                SettingsStore.Log("重命名失败: " + ex.Message);
+            }
+        }
+
+        /// <summary>删除到回收站（用 SHFileOperation，不直接删掉）</summary>
+        private void DeleteToRecycle(ShortcutItem item)
+        {
+            // 走系统外壳删除 → 进回收站，可以撤销
+            bool ok = Native.DeleteToRecycleBin(item.Path);
+
+            // 双保险：外壳说成功但文件还在，也当失败处理（绝不硬删）
+            if (File.Exists(item.Path) || Directory.Exists(item.Path)) ok = false;
+
+            if (!ok)
+            {
+                StatusText.Text = "删除失败（文件可能被占用）";
+                return;
+            }
+
+            SettingsStore.Log("已删除到回收站: " + item.Path);
+            RefreshShortcuts();
         }
 
         private void Launch(ShortcutItem item)

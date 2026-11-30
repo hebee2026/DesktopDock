@@ -209,6 +209,8 @@ namespace DesktopDock.Views
                 case nameof(AppSettings.HudShowRam):
                 case nameof(AppSettings.HudShowGpu):
                 case nameof(AppSettings.HudShowDisk):
+                case nameof(AppSettings.HudPlayerStyle):
+                case nameof(AppSettings.SwapGpu):
                 case nameof(AppSettings.HudShowGpu0):
                 case nameof(AppSettings.HudShowGpu1):
                 case nameof(AppSettings.HudShowLyrics):
@@ -416,17 +418,52 @@ namespace DesktopDock.Views
             MusicText.Margin = new Thickness(12 * s, 0, 0, 0);
             MusicText.Width = _s.HudPlayerWidth * s;
             ProgressHit.Width = _s.HudPlayerWidth * s;
-            LyricBlock.Width = _s.HudLyricWidth > 0 ? _s.HudLyricWidth * s : double.NaN;
+            // 歌词宽度必须有上限：StackPanel 给的是无限宽，不限制的话长句会一路撑出去，
+            // 视觉上像"把播放器带跑了"，也顶到屏幕右侧。
+            double lyricW = _s.HudLyricWidth > 0
+                ? _s.HudLyricWidth * s
+                : Math.Min(1100, Math.Max(320, _s.HudPlayerWidth + 240)) * s;
+            LyricBlock.Width = lyricW;
+            LyricBlock.MaxWidth = lyricW;
             foreach (var _b in _beatBars) { _b.Width = _s.HudBeatBarWidth; }
             BeatBlock.Height = Math.Max(8, _s.HudBeatHeight * s);
             // 播放器块高度固定：否则封面/歌词一出现，整块就往上顶
             MusicBlock.MinHeight = 84 * s;
+            // 播放器必须靠左：MusicText 有固定宽度，父级 Grid 被撑宽后
+            // Stretch + 固定宽度 会让它"水平居中"，看起来被推到右边
+            MusicBlock.HorizontalAlignment = HorizontalAlignment.Left;
+            MusicText.HorizontalAlignment = HorizontalAlignment.Left;
+            CoverBox.HorizontalAlignment = HorizontalAlignment.Left;
             // 歌词块固定占位：4 行（上句/当前/译文/下句），否则歌词一出现就把上面顶上去
             LyricBlock.MinHeight = Math.Max(48, _s.HudLyricFontSize * 4.2 + 16) * s;
             // 译文行用 Hidden 而不是 Collapsed，保持同一首歌内高度不变
             if (_s.HudShowTranslation)
                 LyricTrans.Visibility = string.IsNullOrWhiteSpace(LyricTrans.Text) ? Visibility.Hidden : Visibility.Visible;
             MusicBlock.VerticalAlignment = VerticalAlignment.Top;
+
+            // 播放器样式
+            switch (_s.HudPlayerStyle)
+            {
+                case 1:   // 极简：不要封面，文字占满
+                    CoverBox.Visibility = Visibility.Collapsed;
+                    MusicText.Margin = new Thickness(0);
+                    break;
+
+                case 2:   // 大封面
+                    CoverBox.Visibility = Visibility.Visible;
+                    CoverBox.Width = 88 * s;
+                    CoverBox.Height = 88 * s;
+                    MusicText.Margin = new Thickness(16 * s, 0, 0, 0);
+                    break;
+
+                default:  // 经典
+                    CoverBox.Visibility = Visibility.Visible;
+                    CoverBox.Width = 54 * s;
+                    CoverBox.Height = 54 * s;
+                    MusicText.Margin = new Thickness(12 * s, 0, 0, 0);
+                    break;
+            }
+            SystemMonitor.SwapGpuOrder = _s.SwapGpu;
             ApplyExtraPerfFont(s);
             ApplyExtraPerfLayout(s);
             // 三行老的性能条：行距/条高/字号与新增行完全一致
@@ -441,6 +478,13 @@ namespace DesktopDock.Views
             GpuBlock.Visibility = _s.HudShowGpu ? Visibility.Visible : Visibility.Collapsed;
 
             // 各小组件独立开关
+            foreach (var lyr in new[] { LyricPrev, LyricCur, LyricTrans, LyricNext })
+            {
+                lyr.MaxWidth = lyricW;
+                lyr.TextWrapping = TextWrapping.NoWrap;
+                lyr.TextTrimming = TextTrimming.CharacterEllipsis;
+            }
+
             LyricBlock.Visibility = _s.HudShowLyrics ? Visibility.Visible : Visibility.Collapsed;
             BeatBlock.Visibility = _s.HudShowBeat ? Visibility.Visible : Visibility.Collapsed;
             PerfBlock.Visibility = _s.InfoHudShowPerf ? Visibility.Visible : Visibility.Collapsed;
@@ -494,17 +538,18 @@ namespace DesktopDock.Views
         {
             SetBar(CpuValue, CpuFill, CpuTrack, SystemMonitor.CpuPercent);
             SetBar(RamValue, RamFill, RamTrack, SystemMonitor.RamPercent);
-            SetBar(GpuValue, GpuFill, GpuTrack, SystemMonitor.GpuPercent);
+            SetBar(GpuValue, GpuFill, GpuTrack, SystemMonitor.GpuPercent, 200);
             UpdateExtraPerf();
         }
 
-        private static void SetBar(TextBlock value, Border fill, Border track, double percent)
+        private static void SetBar(TextBlock value, Border fill, Border track, double percent, double max = 100)
         {
-            percent = Math.Max(0, Math.Min(100, percent));
+            percent = Math.Max(0, Math.Min(max, percent));
             value.Text = Math.Round(percent) + "%";
 
             double width = track.ActualWidth > 0 ? track.ActualWidth : track.Width;
-            double target = Math.Max(0, width * percent / 100.0);
+            // 条长按 max 归一：总 GPU 允许到 200%，满格代表 200%
+            double target = Math.Max(0, width * percent / Math.Max(1, max));
 
             // 宽度用动画过渡，数值变化时是滑过去而不是跳过去
             var anim = new System.Windows.Media.Animation.DoubleAnimation(
@@ -555,10 +600,22 @@ namespace DesktopDock.Views
                 now.IsPlaying ? "正在播放" : "已暂停");
         }
 
+        private string _lastTrackKey = "";
+
         private void ShowTrack(string title, string artist, bool playing, TimeSpan position, TimeSpan duration,
             BitmapSource cover, string state)
         {
             MusicBlock.Visibility = _s.InfoHudShowMusic ? Visibility.Visible : Visibility.Collapsed;
+
+            // 换歌瞬间先把上一首的歌词清掉：新歌词是异步/查表来的，
+            // 不清的话会有几百毫秒到几秒的"残留"，看起来像卡住了
+            string trackKey = (title ?? "") + "|" + (artist ?? "");
+            if (!string.Equals(trackKey, _lastTrackKey, StringComparison.Ordinal))
+            {
+                _lastTrackKey = trackKey;
+                ClearLyricText();
+            }
+
             RefreshLyricsVisibility();
 
             TitleText.Text = title;
@@ -683,6 +740,23 @@ namespace DesktopDock.Views
         /// 外部播放器（QQ音乐等）：按「歌名 - 歌手」去歌词文件夹里找同名 .lrc。
         /// 找不到就隐藏歌词块，不显示假歌词。
         /// </summary>
+        /// <summary>把四行歌词清空（换歌 / 无歌词时调用）</summary>
+        private void ClearLyricText()
+        {
+            try
+            {
+                LyricPrev.Text = "";
+                LyricCur.Text = "";
+                LyricTrans.Text = "";
+                LyricNext.Text = "";
+                LyricTrans.Visibility = Visibility.Collapsed;
+                _lyricIndex = -1;
+                _lyrics.Clear();
+                _lyricPath = "";
+            }
+            catch { }
+        }
+
         private void LoadLyricsForTrack(string title, string artist)
         {
             string key = "T|" + title + "|" + artist;
@@ -855,15 +929,25 @@ namespace DesktopDock.Views
                     (HasCjk(line.text) ? cjk : latin).Add(line);
 
                 _trans.Clear();
-                if (cjk.Count > 0 && latin.Count > 0)
+
+                // 只有"两种语言数量相当"才算双语歌词。
+                // 中文歌里偶尔有 2~3 行英文（唱名、鸣谢、工作人员），
+                // 之前被当成译文抽走了，于是正文只剩一部分 → 看起来"只识别了一部分歌词"。
+                int minCount = Math.Min(cjk.Count, latin.Count);
+                int maxCount = Math.Max(cjk.Count, latin.Count);
+                bool reallyBilingual = minCount >= 5 && maxCount > 0 && (double)minCount / maxCount >= 0.4;
+
+                if (reallyBilingual)
                 {
-                    // 歌名是中文 → 原文用中文；否则原文用外文
-                    bool titleCjk = HasCjk(_lyricTitle);
-                    foreach (var l in (titleCjk ? cjk : latin)) _lyrics.Add(l);
-                    foreach (var l in (titleCjk ? latin : cjk)) _trans.Add(l);
+                    // 按"行数多的那组"当正文，而不是看歌名语言。
+                    // 中文歌里夹着大段英文（或英文歌夹中文）时，歌名判断会把正文抽走一半。
+                    bool cjkIsMain = cjk.Count >= latin.Count;
+                    foreach (var l in (cjkIsMain ? cjk : latin)) _lyrics.Add(l);
+                    foreach (var l in (cjkIsMain ? latin : cjk)) _trans.Add(l);
                 }
                 else
                 {
+                    // 单语歌词：所有行都算正文（唱名/英文行也照常显示）
                     _lyrics.AddRange(all);
                 }
                 RefreshLyricsVisibility();

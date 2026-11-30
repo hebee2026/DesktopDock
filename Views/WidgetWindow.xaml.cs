@@ -72,6 +72,10 @@ namespace DesktopDock.Views
                 SampleBackground();
                 ApplyPalette();
             };
+
+            // 内容宽度会变（日期 1 位/2 位、秒数、天气、LOD 切换），
+            // SizeToContent 一变窗口宽度就变 → 右边缘会跟着漂。尺寸一变就重新贴右。
+            SizeChanged += (s2, e2) => { if (!_moving) Place(); };
         }
 
         /// <summary>注意：必须在 Show() 之前调用，否则采样会把自己算进去</summary>
@@ -302,6 +306,54 @@ namespace DesktopDock.Views
 
             ApplyLod();
             UpdateClock();
+            ApplyFixedWidth();
+        }
+
+        /// <summary>
+        /// 把窗口宽度锁死：按"最宽可能内容"量一次，之后内容怎么变窗口都不再改尺寸。
+        /// 这样时钟整体完全不动，不会有任何左右伸缩。
+        /// </summary>
+        private void ApplyFixedWidth()
+        {
+            try
+            {
+                double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+
+                double timeW = MeasureText("88:88", TimeText.FontSize, FontWeights.SemiBold, dpi);
+                double secW = Math.Max(24, SecondsText.FontSize * 1.35) + 3;
+                double periodW = MeasureText("上午", PeriodText.FontSize, FontWeights.Normal, dpi) + 6;
+                double dateW = MeasureText("88月88日", DateText.FontSize, FontWeights.Normal, dpi);
+                double weekW = MeasureText("星期四", WeekdayText.FontSize, FontWeights.Normal, dpi);
+
+                double widest = Math.Max(timeW + secW + periodW, Math.Max(dateW, weekW));
+                double w = Math.Ceiling(widest + 10);
+
+                if (w < 60) w = 60;
+                if (Math.Abs(Width - w) > 0.5)
+                {
+                    Width = w;
+                    MinWidth = w;
+                    MaxWidth = w;
+                    SizeToContent = SizeToContent.Height;   // 只让高度自适应
+                }
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("时钟固定宽度失败: " + ex.Message);
+            }
+        }
+
+        private double MeasureText(string text, double size, FontWeight weight, double dpi)
+        {
+            var ft = new FormattedText(
+                text,
+                System.Globalization.CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight,
+                new Typeface(TimeText.FontFamily, FontStyles.Normal, weight, FontStretches.Normal),
+                size,
+                Brushes.White,
+                dpi);
+            return ft.WidthIncludingTrailingWhitespace;
         }
 
         private FontFamily ResolveFont()
@@ -468,12 +520,63 @@ namespace DesktopDock.Views
                     WeekdayText.Visibility = Visibility.Visible;
                     break;
 
-                default:  // 横排
+                case 4:   // 卡片式：右下角圆角底板
                     TimeRow.Orientation = System.Windows.Controls.Orientation.Horizontal;
                     TimeRow.HorizontalAlignment = HorizontalAlignment.Right;
                     DateText.Visibility = Visibility.Visible;
                     WeekdayText.Visibility = Visibility.Visible;
+                    CardBorder.Background = new SolidColorBrush(Color.FromArgb(0x3A, 0x00, 0x00, 0x00));
+                    CardBorder.Padding = new Thickness(18, 12, 18, 14);
                     break;
+
+                case 5:   // 居中：时间/日期/星期都居中
+                    TimeRow.Orientation = System.Windows.Controls.Orientation.Horizontal;
+                    TimeRow.HorizontalAlignment = HorizontalAlignment.Center;
+                    DateText.HorizontalAlignment = HorizontalAlignment.Center;
+                    WeekdayText.HorizontalAlignment = HorizontalAlignment.Center;
+                    DateText.Visibility = Visibility.Visible;
+                    WeekdayText.Visibility = Visibility.Visible;
+                    CardBorder.Background = Brushes.Transparent;
+                    CardBorder.Padding = new Thickness(0);
+                    break;
+
+                case 6:   // 大日期：日期当主角，时间缩小压在下面
+                    TimeRow.Orientation = System.Windows.Controls.Orientation.Horizontal;
+                    TimeRow.HorizontalAlignment = HorizontalAlignment.Right;
+                    DateText.Visibility = Visibility.Visible;
+                    WeekdayText.Visibility = Visibility.Visible;
+                    CardBorder.Background = Brushes.Transparent;
+                    CardBorder.Padding = new Thickness(0);
+                    break;
+
+                default:  // 横排
+                    TimeRow.Orientation = System.Windows.Controls.Orientation.Horizontal;
+                    TimeRow.HorizontalAlignment = HorizontalAlignment.Right;
+                    DateText.HorizontalAlignment = HorizontalAlignment.Right;
+                    WeekdayText.HorizontalAlignment = HorizontalAlignment.Right;
+                    DateText.Visibility = Visibility.Visible;
+                    WeekdayText.Visibility = Visibility.Visible;
+                    CardBorder.Background = Brushes.Transparent;
+                    CardBorder.Padding = new Thickness(0);
+                    break;
+            }
+
+            // 非卡片样式要清掉卡片底色
+            if (_s.WidgetStyle != 4)
+            {
+                CardBorder.Background = Brushes.Transparent;
+                CardBorder.Padding = new Thickness(0);
+            }
+
+            // 大日期样式：缩放比例单独调
+            if (_s.WidgetStyle == 6)
+            {
+                double b = _s.WidgetFontSize;
+                TimeText.FontSize = Math.Max(14, b * 0.42);
+                SecondsText.FontSize = Math.Max(10, b * 0.18);
+                PeriodText.FontSize = Math.Max(9, b * 0.14);
+                DateText.FontSize = Math.Max(18, b * 0.55);
+                WeekdayText.FontSize = Math.Max(12, b * 0.22);
             }
         }
 
