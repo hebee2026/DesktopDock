@@ -1247,13 +1247,13 @@ namespace DesktopDock.Views
 
             // 歌词
             LyricCur.FontFamily = SerifLightFont;
-            LyricCur.FontSize = 24 * s;
+            LyricCur.FontSize = 22 * s;
             LyricCur.Foreground = InkBrush;
             LyricCur.Margin = new Thickness(0, 10 * s, 0, 0);
-            LyricPrev.FontSize = 10 * s;
-            LyricNext.FontSize = 10 * s;
+            LyricPrev.FontSize = 9.5 * s;
+            LyricNext.FontSize = 9.5 * s;
             LyricNext.Margin = new Thickness(0, 12 * s, 0, 0);
-            LyricTrans.FontSize = 11 * s;
+            LyricTrans.FontSize = 10 * s;
             LyricTrans.Margin = new Thickness(0, 5 * s, 0, 0);
             LyricPrev.Foreground = FaintBrush;
             LyricNext.Foreground = FaintBrush;
