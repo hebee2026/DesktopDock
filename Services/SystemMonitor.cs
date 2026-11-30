@@ -62,9 +62,8 @@ namespace DesktopDock.Services
         public static double VramTotalMb { get; private set; }
         public static double VramPercent { get; private set; }
 
-        private static PerformanceCounter[] _vramCounters = Array.Empty<PerformanceCounter>();
-        private static string[] _vramInstances = Array.Empty<string>();
-        private static DateTime _vramSyncAt = DateTime.MinValue;
+        private static PerformanceCounterCategory _vramCategory;
+        private static DateTime _vramCategoryAt = DateTime.MinValue;
         private static double _vramTotalBytes;
         private static bool _vramLogged;
 
@@ -73,22 +72,29 @@ namespace DesktopDock.Services
         private static ulong _lastUser;
         private static bool _hasCpuBaseline;
 
-        private static PerformanceCounter[] _gpuCounters = Array.Empty<PerformanceCounter>();
-        private static string[] _gpuInstances = Array.Empty<string>();
-        private static DateTime _gpuSyncAt = DateTime.MinValue;
+        private static PerformanceCounterCategory _gpuCategory;
+        private static DateTime _gpuCategoryAt = DateTime.MinValue;
         private static DateTime _gpuLogAt = DateTime.MinValue;
+        private static readonly Dictionary<string, CounterSample> _gpuPrev =
+            new Dictionary<string, CounterSample>(StringComparer.Ordinal);
 
         // 每个适配器见过的最高占用：用来把"Microsoft Basic Render Driver"这类幽灵适配器筛掉
         private static readonly Dictionary<string, double> _luidPeak =
             new Dictionary<string, double>(StringComparer.Ordinal);
 
+        private static readonly bool _diagnoseNoGpu = Environment.GetEnvironmentVariable("DD_NO_GPU_SAMPLE") == "1";
+        private static readonly object _sampleLock = new object();
+
         public static void Sample()
         {
-            SampleCpu();
-            SampleRam();
-            SampleGpu();
-            SampleDisk();
-            SampleVram();
+            // 定时器在后台线程采样，启动阶段 UI 线程也会调一次，串行化避免计数器并发访问
+            lock (_sampleLock)
+            {
+                SampleCpu();
+                SampleRam();
+                if (!_diagnoseNoGpu) { SampleGpu(); SampleVram(); }
+                SampleDisk();
+            }
         }
 
         private static void SampleCpu()
@@ -149,10 +155,17 @@ namespace DesktopDock.Services
         {
             try
             {
-                if (DateTime.Now - _gpuSyncAt > TimeSpan.FromSeconds(5))
-                    SyncGpuCounters();
+                if (_gpuCategory == null || DateTime.Now - _gpuCategoryAt > TimeSpan.FromSeconds(10))
+                {
+                    _gpuCategoryAt = DateTime.Now;
+                    _gpuCategory = new PerformanceCounterCategory("GPU Engine");
+                }
 
-                if (_gpuCounters.Length == 0)
+                // 一次 ReadCategory 把整类实例读完：之前给每个引擎实例建一个 PerformanceCounter
+                // 再逐个 NextValue，几十上百次 PDH 查询会让显卡驱动停顿，表现为每秒卡一下。
+                InstanceDataCollectionCollection data = _gpuCategory.ReadCategory();
+                InstanceDataCollection util = FindCounter(data, "Utilization");
+                if (util == null)
                 {
                     GpuPercent = 0;
                     return;
@@ -162,17 +175,23 @@ namespace DesktopDock.Services
                 // 同一个 LUID = 同一块显卡。注意：任务管理器显示的是"最忙的那个引擎"，
                 // 不是所有引擎相加（相加会轻松超过 100%）。
                 var byLuid = new Dictionary<string, double>(StringComparer.Ordinal);
-                for (int i = 0; i < _gpuCounters.Length; i++)
+                var nextPrev = new Dictionary<string, CounterSample>(StringComparer.Ordinal);
+                foreach (InstanceData inst in util.Values)
                 {
                     double v = 0;
-                    try { v = _gpuCounters[i].NextValue(); }
-                    catch { continue; }
-                    if (v < 0 || v > 100) continue;
+                    if (_gpuPrev.TryGetValue(inst.InstanceName, out CounterSample prev))
+                        v = CounterSample.Calculate(prev, inst.Sample);   // 占有率是速率计数器，要两次采样
+                    nextPrev[inst.InstanceName] = inst.Sample;
 
-                    string key = LuidKey(_gpuInstances[i]);
-                    if (!byLuid.TryGetValue(key, out double prev)) byLuid[key] = v;
-                    else if (v > prev) byLuid[key] = v;      // 取最大，不求和
+                    if (v <= 0 || v > 100) continue;
+
+                    string key = LuidKey(inst.InstanceName);
+                    if (!byLuid.TryGetValue(key, out double prevVal)) byLuid[key] = v;
+                    else if (v > prevVal) byLuid[key] = v;      // 取最大，不求和
                 }
+
+                _gpuPrev.Clear();
+                foreach (var kv in nextPrev) _gpuPrev[kv.Key] = kv.Value;
 
 
                 // 每 30 秒打一条诊断日志：哪个 LUID 现在多少，便于确认哪块是哪块
@@ -233,17 +252,21 @@ namespace DesktopDock.Services
             {
                 if (_vramTotalBytes <= 0) _vramTotalBytes = ReadVramTotalBytes();
 
-                if (DateTime.Now - _vramSyncAt > TimeSpan.FromSeconds(10)) SyncVramCounters();
+                if (_vramCategory == null || DateTime.Now - _vramCategoryAt > TimeSpan.FromSeconds(60))
+                {
+                    _vramCategoryAt = DateTime.Now;
+                    _vramCategory = new PerformanceCounterCategory("GPU Adapter Memory");
+                }
 
                 double max = 0;
-                foreach (PerformanceCounter counter in _vramCounters)
+                InstanceDataCollection ded = FindCounter(_vramCategory.ReadCategory(), "Dedicated");
+                if (ded != null)
                 {
-                    try
+                    foreach (InstanceData inst in ded.Values)
                     {
-                        double v = counter.NextValue();
+                        double v = CounterSample.Calculate(inst.Sample);
                         if (v > max) max = v;
                     }
-                    catch { }
                 }
 
                 VramUsedMb = max / 1048576.0;
@@ -256,38 +279,11 @@ namespace DesktopDock.Services
                 if (!_vramLogged)
                 {
                     _vramLogged = true;
-                    SettingsStore.Log(string.Format("显存: used={0:F0}MB total={1:F0}MB pct={2:F1} counters={3}",
-                        VramUsedMb, VramTotalMb, VramPercent, _vramCounters.Length));
+                    SettingsStore.Log(string.Format("显存: used={0:F0}MB total={1:F0}MB pct={2:F1}",
+                        VramUsedMb, VramTotalMb, VramPercent));
                 }
             }
             catch { }
-        }
-
-        private static void SyncVramCounters()
-        {
-            _vramSyncAt = DateTime.Now;
-            try
-            {
-                string[] names = new PerformanceCounterCategory("GPU Adapter Memory").GetInstanceNames();
-                if (names.Length == 0) return;
-                if (names.Length == _vramInstances.Length && SameNames(names, _vramInstances)) return;
-
-                var counters = new List<PerformanceCounter>();
-                foreach (string name in names)
-                {
-                    try { counters.Add(new PerformanceCounter("GPU Adapter Memory", "Dedicated Usage", name, true)); }
-                    catch { }
-                }
-
-                _vramCounters = counters.ToArray();
-                _vramInstances = names;
-            }
-            catch (Exception ex)
-            {
-                SettingsStore.Log("显存计数器初始化失败: " + ex.Message);
-                _vramCounters = Array.Empty<PerformanceCounter>();
-                _vramInstances = Array.Empty<string>();
-            }
         }
 
         private static double ReadVramTotalBytes()
@@ -391,6 +387,19 @@ namespace DesktopDock.Services
             }
         }
 
+        /// <summary>在 ReadCategory 的结果里按名字找一条计数器（英文/本地化都能命中）</summary>
+        private static InstanceDataCollection FindCounter(InstanceDataCollectionCollection data, string contains)
+        {
+            if (data == null) return null;
+            foreach (InstanceDataCollection collection in data.Values)
+            {
+                if (collection?.CounterName == null) continue;
+                if (collection.CounterName.IndexOf(contains, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return collection;
+            }
+            return null;
+        }
+
         private static PerformanceCounter _diskCounter;
         private static void SampleDisk()
         {
@@ -407,48 +416,5 @@ namespace DesktopDock.Services
             }
         }
 
-        /// <summary>实例名单变了才重建计数器（创建 PerformanceCounter 比较贵）</summary>
-        private static void SyncGpuCounters()
-        {
-            _gpuSyncAt = DateTime.Now;
-
-            try
-            {
-                string[] names = new PerformanceCounterCategory("GPU Engine").GetInstanceNames();
-                if (names.Length == 0) return;
-
-                if (names.Length == _gpuInstances.Length && SameNames(names, _gpuInstances)) return;
-
-                var counters = new List<PerformanceCounter>();
-                foreach (string name in names)
-                {
-                    try
-                    {
-                        counters.Add(new PerformanceCounter("GPU Engine", "Utilization Percentage", name, true));
-                    }
-                    catch
-                    {
-                        // 个别实例读不到就跳过
-                    }
-                }
-
-                _gpuCounters = counters.ToArray();
-                _gpuInstances = names;
-            }
-            catch (Exception ex)
-            {
-                SettingsStore.Log("GPU 计数器初始化失败: " + ex.Message);
-                _gpuCounters = Array.Empty<PerformanceCounter>();
-                _gpuInstances = Array.Empty<string>();
-            }
-        }
-
-        private static bool SameNames(string[] a, string[] b)
-        {
-            if (a.Length != b.Length) return false;
-            for (int i = 0; i < a.Length; i++)
-                if (!string.Equals(a[i], b[i], StringComparison.Ordinal)) return false;
-            return true;
-        }
     }
 }

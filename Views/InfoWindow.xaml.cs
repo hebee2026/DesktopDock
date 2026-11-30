@@ -61,13 +61,31 @@ namespace DesktopDock.Views
             {
                 Interval = TimeSpan.FromSeconds(1)
             };
-            _timer.Tick += (s, e) =>
+
+            // 采样放到后台线程：GPU/显存走性能计数器，在 UI 线程跑会每秒卡一下
+            bool tickBusy = false;
+            _timer.Tick += async (s, e) =>
             {
-                SystemMonitor.Sample();
-                UpdatePerf();
-                UpdateBandClock();
+                if (tickBusy) return;
+                tickBusy = true;
+                try
+                {
+                    try { await Task.Run(() => SystemMonitor.Sample()).ConfigureAwait(true); }
+                    catch { }
+
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    UpdatePerf();
+                    UpdateBandClock();
+                    _media.Poll();
+                    sw.Stop();
+                    if (sw.ElapsedMilliseconds > 25)
+                        SettingsStore.Log("TICK 慢: " + sw.ElapsedMilliseconds + "ms");
+                }
+                finally { tickBusy = false; }
+            };
 
             // 全屏应用切换分辨率后 HUD 还是旧尺寸，看起来往右偏；收到系统通知就重设
+            // （只订阅一次；之前写在 Tick 里，每秒加一个 handler，越积越多）
             try { Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s2, e2) => Dispatcher.BeginInvoke(new Action(FitToScreen)); } catch { }
 
             // 音量 / 播放模式初始化
@@ -86,7 +104,16 @@ namespace DesktopDock.Views
                 };
             }
             catch (Exception ex) { SettingsStore.Log("音量初始化失败: " + ex.Message); }
-                _media.Poll();
+
+            // 诊断：统计渲染帧间隔，卡顿（>40ms）时记一笔
+            var frameWatch = System.Diagnostics.Stopwatch.StartNew();
+            long lastFrame = 0;
+            System.Windows.Media.CompositionTarget.Rendering += (s4, e4) =>
+            {
+                long now = frameWatch.ElapsedMilliseconds;
+                if (lastFrame > 0 && now - lastFrame > 40)
+                    SettingsStore.Log("FRAME 卡顿: " + (now - lastFrame) + "ms");
+                lastFrame = now;
             };
 
             // 歌词/节奏条要更细的刷新
@@ -377,6 +404,10 @@ namespace DesktopDock.Views
                 BandGrid.Visibility = Visibility.Collapsed;
                 Stack.Visibility = Visibility.Visible;
                 VolumeSlider.Visibility = Visibility.Visible;
+
+                var volClassic = TryFindResource("HudVolume") as Style;
+                if (volClassic != null) VolumeSlider.Style = volClassic;
+                VolumeSlider.Width = 64;
 
                 // 恢复经典版的圆角按钮样式
                 var classic = TryFindResource("HudButton") as Style;
@@ -674,17 +705,18 @@ namespace DesktopDock.Views
 
         private void UpdatePerf()
         {
-            SetBar(CpuValue, CpuFill, CpuTrack, SystemMonitor.CpuPercent);
-            SetBar(RamValue, RamFill, RamTrack, SystemMonitor.RamPercent);
-            SetBar(GpuValue, GpuFill, GpuTrack, SystemMonitor.GpuPercent, 200);
-            UpdateExtraPerf();
-
-            // 隔离带顶部的四格指标是另一套控件，单独刷
+            // 隔离带模式只刷自己的五格；老的隐藏性能条不再跑动画（省得每秒重绘两次）
             if (_s.HudLayout == 1)
             {
                 UpdateBandStats();
                 UpdateBandMeta();
+                return;
             }
+
+            SetBar(CpuValue, CpuFill, CpuTrack, SystemMonitor.CpuPercent);
+            SetBar(RamValue, RamFill, RamTrack, SystemMonitor.RamPercent);
+            SetBar(GpuValue, GpuFill, GpuTrack, SystemMonitor.GpuPercent, 200);
+            UpdateExtraPerf();
         }
 
         private static void SetBar(TextBlock value, Border fill, Border track, double percent, double max = 100)

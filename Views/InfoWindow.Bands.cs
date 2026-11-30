@@ -47,6 +47,7 @@ namespace DesktopDock.Views
             public Border Track;
             public Func<double> Read;
             public double Max;
+            public double LastTarget;
         }
 
         private readonly List<BandStat> _bandStats = new List<BandStat>();
@@ -731,17 +732,24 @@ namespace DesktopDock.Views
             foreach (BandStat stat in _bandStats)
             {
                 double v = Math.Max(0, Math.Min(stat.Max, stat.Read()));
-                stat.Value.Text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+
+                string text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+                if (stat.Value.Text != text) stat.Value.Text = text;
 
                 double width = stat.Track.Width > 0 ? stat.Track.Width : 92;
                 double target = Math.Max(0, width * v / Math.Max(1, stat.Max));
 
-                stat.Fill.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(
-                    target, TimeSpan.FromMilliseconds(520))
+                // 数值变了才起动画：动画本身还是 60fps，每秒都重启动画会让分层窗口持续重绘
+                if (Math.Abs(target - stat.LastTarget) > 1)
                 {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                    FillBehavior = FillBehavior.HoldEnd
-                });
+                    stat.LastTarget = target;
+                    stat.Fill.BeginAnimation(FrameworkElement.WidthProperty, new DoubleAnimation(
+                        target, TimeSpan.FromMilliseconds(420))
+                    {
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                        FillBehavior = FillBehavior.HoldEnd
+                    });
+                }
             }
         }
 
@@ -1226,8 +1234,13 @@ namespace DesktopDock.Views
                 button.Opacity = 1;
             }
 
-            // 白色小圆点滑杆在纸色底上不可见，隔离带里先收起（经典版仍保留）
-            VolumeSlider.Visibility = Visibility.Collapsed;
+            // 隔离带里的音量：换成深色细线 + 墨点（原来的白色滑杆在纸色底上看不见）
+            var volStyle = TryFindResource("HudVolumeBand") as Style;
+            if (volStyle != null) VolumeSlider.Style = volStyle;
+            VolumeSlider.Visibility = Visibility.Visible;
+            VolumeSlider.Width = 58 * s;
+            VolumeSlider.Height = 16 * s;
+            VolumeSlider.Margin = new Thickness(6 * s, 0, 2 * s, 0);
 
             // 歌词
             LyricCur.FontFamily = SerifLightFont;

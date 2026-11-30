@@ -46,6 +46,40 @@
             </Setter>
         </Style>
 
+        <!-- 隔离带用的音量滑杆：深色细线 + 墨色圆点，纸色底上看得见 -->
+        <Style x:Key="HudVolumeBand" TargetType="Slider">
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent" VerticalAlignment="Center">
+                            <Border Height="2" CornerRadius="1" Background="#261A1C18"
+                                    VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track" VerticalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Opacity="0" Focusable="False" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="9" Height="9">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Width="9" Height="9" Fill="#1A1C18" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Opacity="0" Focusable="False" />
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 隔离带用的扁平按钮：没有圆角底色，只有字形和 hover 时的一点墨 -->
         <Style x:Key="HudButtonFlat" TargetType="Button">
             <Setter Property="Width" Value="26" />
