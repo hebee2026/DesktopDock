@@ -408,6 +408,7 @@ namespace DesktopDock.Views
                 var volClassic = TryFindResource("HudVolume") as Style;
                 if (volClassic != null) VolumeSlider.Style = volClassic;
                 VolumeSlider.Width = 64;
+                ListButton.Visibility = Visibility.Visible;
 
                 // 恢复经典版的圆角按钮样式
                 var classic = TryFindResource("HudButton") as Style;
@@ -1400,6 +1401,13 @@ namespace DesktopDock.Views
         private void ListButton_Click(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
+
+            // 隔离带里播放列表常驻，不再弹那个黑色列表窗口
+            if (_s.HudLayout == 1)
+            {
+                RefreshBandPlaylist();
+                return;
+            }
 
             // 不再用自带的播放列表窗口，直接把 PotPlayer 呼到前台（播放列表就在 PotPlayer 里）
             if (!BringPotPlayerToFront())

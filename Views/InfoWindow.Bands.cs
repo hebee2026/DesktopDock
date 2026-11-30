@@ -62,6 +62,11 @@ namespace DesktopDock.Views
         private TextBlock _bandLyricHint;
         private StackPanel _bandList;
 
+        // 歌曲搜索 / 刷新
+        private string _bandFilter = "";
+        private Button _songSearchBtn;
+        private Button _songRefreshBtn;
+
         // 播放列表滚动条
         private Border _listTrack;
         private Border _listThumb;
@@ -128,7 +133,43 @@ namespace DesktopDock.Views
             _bandBuilt = true;
 
             // 底部：播放器 / 歌词两个栏目标题（播放列表标题在刷新时重建）
+            // 播放器上方：歌曲搜索 + 刷新
+            double s0 = _uiScale > 0 ? _uiScale : 1;
+            var searchRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 0, 0, 10 * s0)
+            };
+
+            _songSearchBtn = new Button
+            {
+                Style = TryFindResource("BandTextButton") as Style,
+                Content = "搜索歌曲",
+                Width = 190 * s0,
+                Height = 24 * s0,
+                FontSize = 8.5 * s0,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(10 * s0, 0, 0, 0)
+            };
+            _songSearchBtn.Click += (a, b) => OpenSongSearch();
+
+            _songRefreshBtn = new Button
+            {
+                Style = TryFindResource("BandTextButton") as Style,
+                Content = "刷新",
+                Width = 50 * s0,
+                Height = 24 * s0,
+                FontSize = 8.5 * s0,
+                Margin = new Thickness(6 * s0, 0, 0, 0)
+            };
+            _songRefreshBtn.Click += (a, b) => RefreshSongList();
+
+            searchRow.Children.Add(_songSearchBtn);
+            searchRow.Children.Add(_songRefreshBtn);
+
             CellPlayer.Children.Clear();
+            CellPlayer.Children.Add(searchRow);
             CellPlayer.Children.Add(SectionHeader("NOW PLAYING", "正在播放", 1));
 
             CellLyric.Children.Clear();
@@ -790,7 +831,7 @@ namespace DesktopDock.Views
             }
         }
 
-        /// <summary>当前曲目附近最多六行，行首编号 + 发丝分隔，点一行就播</summary>
+        /// <summary>当前可视 6 行：支持搜索过滤，行首仍显示原曲目序号，点一行就播</summary>
         private void RefreshBandPlaylist()
         {
             if (_s.HudLayout != 1 || !_bandBuilt || _bandList == null) return;
@@ -834,21 +875,38 @@ namespace DesktopDock.Views
                 return;
             }
 
-            int from = _bandListAnchor >= 0
-                ? Math.Min(_bandListAnchor, Math.Max(0, tracks.Count - BandListRows))
-                : Math.Max(0, _local.Index - 1);
-            int count2 = Math.Min(BandListRows, tracks.Count - from);
-
-            // 栏目标题 + 当前可视区间（滚轮可以翻）
-            _bandList.Children.Add(BuildBandListHeader(s,
-                "PLAYLIST",
-                (from + 1).ToString("00", CultureInfo.InvariantCulture) + "–" +
-                (from + count2).ToString("00", CultureInfo.InvariantCulture) + " / " + tracks.Count));
-
-            for (int i = from; i < from + count2; i++)
+            List<int> visible = BandFilteredIndices(tracks);
+            if (visible.Count == 0)
             {
-                int index = i;
-                bool current = i == _local.Index;
+                _bandList.Children.Add(BuildBandListHeader(s, "PLAYLIST", "0 / " + tracks.Count));
+                _bandList.Children.Add(new TextBlock
+                {
+                    Text = "没有匹配的歌曲",
+                    FontFamily = SerifFont,
+                    FontSize = 10 * s,
+                    Foreground = FaintBrush
+                });
+                return;
+            }
+
+            int currentPos = visible.IndexOf(_local.Index);
+            int from = _bandListAnchor >= 0
+                ? Math.Min(_bandListAnchor, Math.Max(0, visible.Count - BandListRows))
+                : Math.Max(0, currentPos - 1);
+            from = Math.Max(0, Math.Min(from, Math.Max(0, visible.Count - BandListRows)));
+            int count2 = Math.Min(BandListRows, visible.Count - from);
+
+            string right = string.IsNullOrEmpty(_bandFilter)
+                ? (from + 1).ToString("00", CultureInfo.InvariantCulture) + "–" +
+                  (from + count2).ToString("00", CultureInfo.InvariantCulture) + " / " + tracks.Count
+                : visible.Count + " 首匹配";
+
+            _bandList.Children.Add(BuildBandListHeader(s, "PLAYLIST", right));
+
+            for (int j = from; j < from + count2; j++)
+            {
+                int trackIndex = visible[j];
+                bool current = trackIndex == _local.Index;
 
                 var row = new Grid { Height = 31 * s };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26 * s) });
@@ -856,7 +914,7 @@ namespace DesktopDock.Views
 
                 var number = new TextBlock
                 {
-                    Text = (i + 1).ToString("00", CultureInfo.InvariantCulture),
+                    Text = (trackIndex + 1).ToString("00", CultureInfo.InvariantCulture),
                     FontFamily = MonoFont,
                     FontSize = 8.5 * s,
                     Foreground = current ? AccentBrush : FaintBrush,
@@ -865,7 +923,7 @@ namespace DesktopDock.Views
 
                 var name = new TextBlock
                 {
-                    Text = Path.GetFileNameWithoutExtension(tracks[i]),
+                    Text = Path.GetFileNameWithoutExtension(tracks[trackIndex]),
                     FontFamily = SerifFont,
                     FontSize = 11.2 * s,
                     Foreground = current ? InkBrush : DimBrush,
@@ -887,11 +945,77 @@ namespace DesktopDock.Views
                     Child = row
                 };
 
-                hit.MouseLeftButtonUp += (s2, e2) => { try { _local.Play(index); } catch { } };
+                int playIndex = trackIndex;
+                hit.MouseLeftButtonUp += (s2, e2) => { try { _local.Play(playIndex); } catch { } };
                 _bandList.Children.Add(hit);
             }
 
-            UpdateListScrollbar(tracks.Count, from, count2);
+            UpdateListScrollbar(visible.Count, from, count2);
+        }
+
+        /// <summary>按搜索词过滤后的原曲目下标</summary>
+        private List<int> BandFilteredIndices(List<string> tracks)
+        {
+            var indices = new List<int>();
+            if (tracks == null) return indices;
+
+            if (string.IsNullOrWhiteSpace(_bandFilter))
+            {
+                for (int i = 0; i < tracks.Count; i++) indices.Add(i);
+                return indices;
+            }
+
+            for (int i = 0; i < tracks.Count; i++)
+            {
+                if (Path.GetFileNameWithoutExtension(tracks[i])
+                        .IndexOf(_bandFilter, StringComparison.OrdinalIgnoreCase) >= 0)
+                    indices.Add(i);
+            }
+            return indices;
+        }
+
+        /// <summary>搜索小窗里打字：实时过滤下面的播放列表</summary>
+        internal void SetSongFilter(string text)
+        {
+            _bandFilter = (text ?? "").Trim();
+            _bandListAnchor = 0;
+            if (_songSearchBtn != null)
+                _songSearchBtn.Content = _bandFilter.Length > 0 ? "搜索：" + _bandFilter : "搜索歌曲";
+            RefreshBandPlaylist();
+        }
+
+        private void OpenSongSearch()
+        {
+            try
+            {
+                var origin = _songSearchBtn.PointToScreen(new Point(0, 0));
+                DpiScale dpi = VisualTreeHelper.GetDpi(this);
+                SongSearchWindow.ShowFor(this,
+                    origin.X / dpi.DpiScaleX + _songSearchBtn.ActualWidth,
+                    origin.Y / dpi.DpiScaleY,
+                    _bandFilter);
+            }
+            catch (Exception ex) { SettingsStore.Log("歌曲搜索失败: " + ex.Message); }
+        }
+
+        /// <summary>刷新：清搜索、重扫音乐目录</summary>
+        private void RefreshSongList()
+        {
+            try
+            {
+                _bandFilter = "";
+                _bandListAnchor = -1;
+                _bandScanDone = false;
+                if (_songSearchBtn != null) _songSearchBtn.Content = "搜索歌曲";
+
+                string folder = string.IsNullOrWhiteSpace(_s.MusicFolder)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "music")
+                    : _s.MusicFolder;
+                _local.LoadFolder(folder);
+            }
+            catch (Exception ex) { SettingsStore.Log("刷新播放列表失败: " + ex.Message); }
+
+            RefreshBandPlaylist();
         }
 
         /// <summary>滚动条滑块：位置/长度跟着可视区间走</summary>
@@ -1021,9 +1145,13 @@ namespace DesktopDock.Views
             List<string> tracks = _local.Tracks;
             if (tracks == null || tracks.Count == 0) return false;
 
-            int visible = Math.Min(BandListRows, tracks.Count);
-            int start = _bandListAnchor >= 0 ? _bandListAnchor : Math.Max(0, _local.Index - 1);
-            int max = Math.Max(0, tracks.Count - visible);
+            List<int> visibleIdx = BandFilteredIndices(tracks);
+            if (visibleIdx.Count == 0) return false;
+
+            int rows = Math.Min(BandListRows, visibleIdx.Count);
+            int currentPos = visibleIdx.IndexOf(_local.Index);
+            int start = _bandListAnchor >= 0 ? _bandListAnchor : Math.Max(0, currentPos - 1);
+            int max = Math.Max(0, visibleIdx.Count - rows);
             int next = Math.Max(0, Math.Min(max, start + step));
             if (next == start) return false;
 
@@ -1169,7 +1297,13 @@ namespace DesktopDock.Views
 
             CellTransit.Width = 300 * s;
 
-            // 播放器
+            // 播放器列与播放列表列都顶到同一条基线：搜索框上沿对齐「随机」那一行
+            CellPlayer.VerticalAlignment = VerticalAlignment.Top;
+            CellPlayer.Margin = new Thickness(56 * s, 44 * s, 36 * s, 0);
+            CellList.VerticalAlignment = VerticalAlignment.Top;
+            CellList.Margin = new Thickness(26 * s, 44 * s, 26 * s, 0);
+
+            // 播放列
             TitleText.FontFamily = SerifFont;
             TitleText.FontSize = 20 * s;
             TitleText.FontWeight = FontWeights.Normal;
@@ -1235,6 +1369,24 @@ namespace DesktopDock.Views
                 button.Foreground = InkBrush;
                 button.Background = Brushes.Transparent;
                 button.Opacity = 1;
+            }
+
+            // 播放列表常驻，列表按钮在隔离带里没必要
+            ListButton.Visibility = Visibility.Collapsed;
+
+            if (_songSearchBtn != null)
+            {
+                _songSearchBtn.Width = 190 * s;
+                _songSearchBtn.Height = 24 * s;
+                _songSearchBtn.FontSize = 8.5 * s;
+            }
+
+            if (_songRefreshBtn != null)
+            {
+                _songRefreshBtn.Width = 50 * s;
+                _songRefreshBtn.Height = 24 * s;
+                _songRefreshBtn.FontSize = 8.5 * s;
+                _songRefreshBtn.Margin = new Thickness(6 * s, 0, 0, 0);
             }
 
             // 隔离带里的音量：换成深色细线 + 墨点（原来的白色滑杆在纸色底上看不见）

@@ -46,6 +46,41 @@
             </Setter>
         </Style>
 
+        <!-- 隔离带里的文字按钮：1px 发丝边框，纸色底 -->
+        <Style x:Key="BandTextButton" TargetType="Button">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Background" Value="#0A1A1C18" />
+            <Setter Property="BorderBrush" Value="#2E1A1C18" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="#6C6F64" />
+            <Setter Property="FontFamily" Value="Inter" />
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#3D5A46" />
+                                <Setter Property="Foreground" Value="#1A1C18" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#141A1C18" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- 隔离带用的音量滑杆：深色细线 + 墨色圆点，纸色底上看得见 -->
         <Style x:Key="HudVolumeBand" TargetType="Slider">
             <Setter Property="Height" Value="16" />
