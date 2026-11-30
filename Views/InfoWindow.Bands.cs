@@ -253,7 +253,8 @@ namespace DesktopDock.Views
                 FontSize = 8,
                 Foreground = DimBrush,
                 Margin = new Thickness(0, 6, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Right
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextAlignment = TextAlignment.Center
             };
 
             var rule = new Border
@@ -261,7 +262,7 @@ namespace DesktopDock.Views
                 Height = 1,
                 Width = 132,
                 Background = RuleBrush,
-                HorizontalAlignment = HorizontalAlignment.Right,
+                HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 16, 0, 12)
             };
 
@@ -272,10 +273,10 @@ namespace DesktopDock.Views
                 FontSize = 9.5,
                 Foreground = DimBrush,
                 Margin = new Thickness(0),
-                TextAlignment = TextAlignment.Right,
+                TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 210,
-                HorizontalAlignment = HorizontalAlignment.Right
+                HorizontalAlignment = HorizontalAlignment.Center
             };
 
             var clockRow = new StackPanel
@@ -1185,10 +1186,10 @@ namespace DesktopDock.Views
             lyricGroup.Children.Add(LyricShift);
             LyricBlock.RenderTransform = lyricGroup;
             LyricBlock.RenderTransformOrigin = new Point(0.5, 0.5);
-            LyricBlock.MinHeight = 140 * s;
+            LyricBlock.MinHeight = 88 * s;
             LyricBlock.MaxWidth = 560 * s;
             BeatBlock.RenderTransform = null;
-            BeatBlock.Margin = new Thickness(0, 12 * s, 0, 0);
+            BeatBlock.Margin = new Thickness(0, 4 * s, 0, 0);
             BeatBlock.Height = Math.Max(8, _s.HudBeatHeight) * s;
 
             if (_transitDrop != null)
@@ -1252,7 +1253,7 @@ namespace DesktopDock.Views
             _bandSeconds.FontSize = 27 * s;
             _bandSeconds.Foreground = DimBrush;
             _bandSeconds.Margin = new Thickness(3 * s, 0, 0, 9 * s);
-            CellClock.Margin = new Thickness(0, 0, 96 * s, 0);
+            CellClock.Margin = new Thickness(0, 0, 120 * s, 0);
             _bandDate.FontFamily = SansFont;
             _bandDate.FontSize = 8.5 * s;
             _bandDate.Foreground = DimBrush;
