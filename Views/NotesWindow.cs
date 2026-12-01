@@ -105,6 +105,7 @@ namespace DesktopDock.Views
             };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(new TextBlock
             {
                 Text = "便签  NOTES",
@@ -130,6 +131,23 @@ namespace DesktopDock.Views
             toggle.Click += (s, e) => ToggleHistory();
             Grid.SetColumn(toggle, 1);
             head.Children.Add(toggle);
+
+            var close = new Button
+            {
+                Content = "×",
+                Width = 22,
+                Height = 22,
+                FontSize = 12,
+                Cursor = Cursors.Hand,
+                Focusable = false,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Foreground = Solid("#6C6F64"),
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+            close.Click += (s, e) => Hide();
+            Grid.SetColumn(close, 2);
+            head.Children.Add(close);
             main.Children.Add(head);
 
             _box = new TextBox
@@ -211,8 +229,6 @@ namespace DesktopDock.Views
                 _save.Stop();
                 SaveNow();
             };
-
-            Deactivated += (s, e) => Hide();
             Closing += (s, e) => SaveNow();
         }
 

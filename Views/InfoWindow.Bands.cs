@@ -568,6 +568,13 @@ namespace DesktopDock.Views
             CalculatorWindow.ShowWindow();
         }
 
+        /// <summary>点品牌方块：滑出硬件详情面板</summary>
+        private void BrandMark_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            HardwarePanelWindow.Toggle();
+        }
+
         private void NotesButton_Click(object sender, RoutedEventArgs e)
         {
             e.Handled = true;
@@ -759,7 +766,7 @@ namespace DesktopDock.Views
                 FontFamily = SansFont,
                 FontSize = 7.2 * s,
                 Foreground = DimBrush,
-                Margin = new Thickness(1, 0, 0, 4 * s)
+                Margin = new Thickness(1, 0, 0, 1 * s)
             });
 
             var valueRow = new StackPanel { Orientation = Orientation.Horizontal };
