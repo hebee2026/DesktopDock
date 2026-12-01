@@ -21,6 +21,9 @@ namespace DesktopDock.Views
         public Brush GridBrush = Frozen("#E9E6DC");
         public Brush BorderBrush = Frozen("#DAD6C9");
 
+        /// <summary>右上角的量程标注（如 1.2 M/s），为空则不画</summary>
+        public Func<double, string> AxisFormat;
+
         protected override void OnRender(DrawingContext dc)
         {
             double w = ActualWidth, h = ActualHeight;
@@ -47,6 +50,26 @@ namespace DesktopDock.Views
             var borderPen = new Pen(BorderBrush, 1);
             borderPen.Freeze();
             dc.DrawRectangle(null, borderPen, new Rect(0.5, 0.5, w - 1, h - 1));
+
+            if (AxisFormat != null && Max > 0)
+            {
+                var brush = Frozen("#8A8C80");
+                var typeface = new Typeface("Cascadia Mono");
+
+                var maxText = new FormattedText(AxisFormat(Max), System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, typeface, 8, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                dc.DrawText(maxText, new Point(Math.Max(2, w - maxText.Width - 4), 2));
+
+                var zeroText = new FormattedText("0", System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, typeface, 8, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                dc.DrawText(zeroText, new Point(Math.Max(2, w - zeroText.Width - 4), Math.Max(2, h - zeroText.Height - 2)));
+
+                // 量程参考线：任务管理器那种横贯图表的刻度线
+                var refPen = new Pen(Frozen("#C9C5B6"), 1) { DashStyle = DashStyles.Dash };
+                refPen.Freeze();
+                double lineY = Math.Min(h - 2, maxText.Height + 4);
+                dc.DrawLine(refPen, new Point(0, lineY), new Point(w, lineY));
+            }
         }
 
         private static void DrawSeries(DrawingContext dc, double[] data, Brush lineBrush, Brush fillBrush,

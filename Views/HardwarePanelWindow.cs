@@ -268,6 +268,33 @@ namespace DesktopDock.Views
             SelectItem(0);
         }
 
+        private static bool IsVirtualAdapter(NetworkInterface nic)
+        {
+            string text = ((nic.Name ?? "") + " " + (nic.Description ?? "")).ToLowerInvariant();
+            string[] blocked =
+            {
+                "vethernet", "virtual", "hyper-v", "hyperv", "loopback", "teredo",
+                "bluetooth", "vpn", "tap-", "tun", "tailscale", "zerotier", "wireguard", "openvpn",
+                "wintun", "hamachi", "vmware", "virtualbox", "pseudo"
+            };
+
+            if (nic.NetworkInterfaceType == NetworkInterfaceType.Tunnel) return true;
+
+            foreach (string b in blocked)
+                if (text.Contains(b)) return true;
+
+            // 169.254 / APIPA 也跳过
+            try
+            {
+                var v4 = nic.GetIPProperties().UnicastAddresses
+                    .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+                if (v4 != null && v4.Address.ToString().StartsWith("169.254.")) return true;
+            }
+            catch { }
+
+            return false;
+        }
+
         private static (double totalGb, double freeGb, string net, long speed, string ip) ProbeDevices()
         {
             double totalGb = 0, freeGb = 0;
@@ -286,9 +313,22 @@ namespace DesktopDock.Views
             {
                 NetworkInterface nic = NetworkInterface.GetAllNetworkInterfaces()
                     .Where(n => n.OperationalStatus == OperationalStatus.Up &&
-                                n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                                n.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+                                !IsVirtualAdapter(n))
+                    .Where(n => n.GetIPProperties().GatewayAddresses.Any(g =>
+                                g.Address != null && !g.Address.Equals(System.Net.IPAddress.Any)))
                     .OrderByDescending(n => n.Speed)
                     .FirstOrDefault();
+
+                if (nic == null)
+                {
+                    nic = NetworkInterface.GetAllNetworkInterfaces()
+                        .Where(n => n.OperationalStatus == OperationalStatus.Up &&
+                                    n.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+                                    !IsVirtualAdapter(n))
+                        .OrderByDescending(n => n.Speed)
+                        .FirstOrDefault();
+                }
 
                 if (nic != null)
                 {
@@ -504,6 +544,7 @@ namespace DesktopDock.Views
                 rateHead.Children.Add(_diskRateScale);
                 stack.Children.Add(rateHead);
                 _diskRateChart.Height = 140;
+                _diskRateChart.AxisFormat = v => Fmt(v);
                 _diskRateChart.Margin = new Thickness(2, 2, 2, 0);
                 stack.Children.Add(_diskRateChart);
                 content.Children.Add(stack);
@@ -515,7 +556,8 @@ namespace DesktopDock.Views
             }
             else if (index == 3)
             {
-                _netChart.Height = 190;
+                _netChart.Height = 360;
+                _netChart.AxisFormat = v => Fmt(v);
                 content.Children.Add(_netChart);
 
                 AddPair(details, "适配器", _netAdapter);
@@ -527,7 +569,7 @@ namespace DesktopDock.Views
             else
             {
                 var stack = new StackPanel();
-                _gpuChart.Height = 76;
+                _gpuChart.Height = 110;
                 _gpuChart.Max = 100;
                 stack.Children.Add(_gpuChart);
 
@@ -538,7 +580,7 @@ namespace DesktopDock.Views
                     var engValue = new TextBlock();
                     cell.Children.Add(CaptionHeader(eng, engValue));
                     _engineValues[eng] = engValue;
-                    var ec = new MiniChart { Max = 100, Height = 66 };
+                    var ec = new MiniChart { Max = 100, Height = 90 };
                     cell.Children.Add(ec);
                     _engineCharts[eng] = ec;
                     _engineBufs[eng] = new double[Samples];
@@ -549,13 +591,15 @@ namespace DesktopDock.Views
                 var vramGrid = new UniformGrid { Columns = 2, Rows = 1, Margin = new Thickness(0, 4, 0, 0) };
                 var vramCell = new StackPanel { Margin = new Thickness(1.5) };
                 vramCell.Children.Add(CaptionHeader("专用显存", _vramValueText));
-                _vramChart.Height = 42;
+                _vramChart.Height = 56;
+                _vramChart.AxisFormat = v => (v / 1024).ToString("0.0") + "G";
                 vramCell.Children.Add(_vramChart);
                 vramGrid.Children.Add(vramCell);
 
                 var sharedCell = new StackPanel { Margin = new Thickness(1.5) };
                 sharedCell.Children.Add(CaptionHeader("共享显存", _sharedValueText));
-                _sharedChart.Height = 42;
+                _sharedChart.Height = 56;
+                _sharedChart.AxisFormat = v => (v / 1024).ToString("0.0") + "G";
                 sharedCell.Children.Add(_sharedChart);
                 vramGrid.Children.Add(sharedCell);
                 stack.Children.Add(vramGrid);
