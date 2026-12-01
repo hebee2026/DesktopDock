@@ -655,40 +655,58 @@ namespace DesktopDock.Views
             _bandChromeScale = s;
             _bandStatSig = sig;
 
-            // 右侧 GPU0 / GPU1
+            // 右侧 GPU0 / GPU1 / NET：同一个两列 Grid，数值列右对齐，保证右边缘齐平
             GpuMeta.Children.Clear();
-            _gpu0Value = AddMetaRow("GPU0", s);
-            _gpu1Value = AddMetaRow("GPU1", s);
 
-            // 网速：单排，挂在 GPU0/1 下面
-            var netRow = new StackPanel
+            var metaGrid = new Grid { HorizontalAlignment = HorizontalAlignment.Right };
+            metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66 * s) });
+            for (int i = 0; i < 3; i++) metaGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            TextBlock MetaLabel(string text, int row, double topMargin)
             {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 8 * s, 0, 0)
-            };
-            netRow.Children.Add(new TextBlock
+                var tb = new TextBlock
+                {
+                    Text = TrackText(text),
+                    FontFamily = SansFont,
+                    FontSize = 7.2 * s,
+                    Foreground = FaintBrush,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, topMargin, 6 * s, 4 * s)
+                };
+                Grid.SetRow(tb, row);
+                metaGrid.Children.Add(tb);
+                return tb;
+            }
+
+            TextBlock MetaValue(int row, double topMargin)
             {
-                Text = TrackText("NET"),
-                FontFamily = SansFont,
-                FontSize = 7.2 * s,
-                Foreground = FaintBrush,
-                Width = 40 * s,
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            _netText = new TextBlock
-            {
-                Text = "↑ --  ↓ --",
-                FontFamily = MonoFont,
-                FontSize = 8.5 * s,
-                Foreground = InkBrush,
-                Width = 72 * s,
-                TextAlignment = TextAlignment.Left,
-                Margin = new Thickness(2 * s, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            netRow.Children.Add(_netText);
-            GpuMeta.Children.Add(netRow);
+                var tb = new TextBlock
+                {
+                    Text = "--",
+                    FontFamily = MonoFont,
+                    FontSize = 9.5 * s,
+                    Foreground = InkBrush,
+                    TextAlignment = TextAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, topMargin, 0, 4 * s)
+                };
+                Grid.SetColumn(tb, 1);
+                Grid.SetRow(tb, row);
+                metaGrid.Children.Add(tb);
+                return tb;
+            }
+
+            MetaLabel("GPU0", 0, 0);
+            _gpu0Value = MetaValue(0, 0);
+            MetaLabel("GPU1", 1, 0);
+            _gpu1Value = MetaValue(1, 0);
+            MetaLabel("NET", 2, 8 * s);
+            _netText = MetaValue(2, 8 * s);
+            _netText.Text = "↑ --  ↓ --";
+            _netText.FontSize = 8.5 * s;
+
+            GpuMeta.Children.Add(metaGrid);
 
             // 中间四格
             TopStats.Children.Clear();

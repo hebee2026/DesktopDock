@@ -70,6 +70,7 @@ namespace DesktopDock.Views
         private readonly TextBlock _diskFree = new TextBlock();
         private readonly TextBlock _diskRead = new TextBlock();
         private readonly TextBlock _diskWrite = new TextBlock();
+        private readonly TextBlock _diskRateScale = new TextBlock();
 
         private readonly MiniChart _netChart = new MiniChart();
         private readonly double[] _netD = new double[Samples];
@@ -166,7 +167,7 @@ namespace DesktopDock.Views
             {
                 Text = "硬件详情  HARDWARE",
                 FontFamily = new FontFamily("Noto Serif SC"),
-                FontSize = 13,
+                FontSize = 14,
                 Foreground = Solid("#1A1C18"),
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -452,7 +453,7 @@ namespace DesktopDock.Views
             else if (index == 1)
             {
                 var stack = new StackPanel();
-                _memChart.Height = 150;
+                _memChart.Height = 300;
                 _memChart.Max = 100;
                 stack.Children.Add(_memChart);
 
@@ -487,13 +488,22 @@ namespace DesktopDock.Views
             {
                 var stack = new StackPanel();
                 stack.Children.Add(SmallCaption("活动时间"));
-                _diskActChart.Height = 100;
+                _diskActChart.Height = 190;
                 _diskActChart.Max = 100;
                 _diskActChart.Margin = new Thickness(2, 2, 2, 0);
                 stack.Children.Add(_diskActChart);
 
-                stack.Children.Add(SmallCaption("磁盘传输速率"));
-                _diskRateChart.Height = 80;
+                var rateHead = new Grid { Margin = new Thickness(2, 4, 2, 2) };
+                rateHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                rateHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                rateHead.Children.Add(SmallCaption("磁盘传输速率"));
+                _diskRateScale.FontFamily = new FontFamily("Cascadia Mono");
+                _diskRateScale.FontSize = 8;
+                _diskRateScale.Foreground = Solid("#8A8C80");
+                Grid.SetColumn(_diskRateScale, 1);
+                rateHead.Children.Add(_diskRateScale);
+                stack.Children.Add(rateHead);
+                _diskRateChart.Height = 140;
                 _diskRateChart.Margin = new Thickness(2, 2, 2, 0);
                 stack.Children.Add(_diskRateChart);
                 content.Children.Add(stack);
@@ -664,6 +674,7 @@ namespace DesktopDock.Views
             _diskRateChart.Data2 = _diskW;
             _diskRateChart.Max = NiceMax(_diskN, _diskW, 1024 * 1024);
             _diskRateChart.InvalidateVisual();
+            _diskRateScale.Text = "上限 " + Fmt(_diskRateChart.Max);
 
             _bigValues[2].Text = ((int)Math.Round(SystemMonitor.DiskPercent)).ToString("00") + "%";
             _bigRight[2].Text = WmiInfo.DiskModel;
