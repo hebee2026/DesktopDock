@@ -126,6 +126,7 @@ namespace DesktopDock.Services
 
         /// <summary>显存：所有适配器里占用最高的那块（MB）与占比</summary>
         public static double VramUsedMb { get; private set; }
+        public static double SharedVramUsedMb { get; private set; }
         public static double VramTotalMb { get; private set; }
         public static double VramPercent { get; private set; }
 
@@ -395,7 +396,10 @@ namespace DesktopDock.Services
                 }
 
                 double max = 0;
-                InstanceDataCollection ded = FindCounter(_vramCategory.ReadCategory(), "Dedicated");
+                double maxShared = 0;
+                InstanceDataCollectionCollection vramData = _vramCategory.ReadCategory();
+
+                InstanceDataCollection ded = FindCounter(vramData, "Dedicated");
                 if (ded != null)
                 {
                     foreach (InstanceData inst in ded.Values)
@@ -405,6 +409,17 @@ namespace DesktopDock.Services
                     }
                 }
 
+                InstanceDataCollection shared = FindCounter(vramData, "Shared");
+                if (shared != null)
+                {
+                    foreach (InstanceData inst in shared.Values)
+                    {
+                        double v = CounterSample.Calculate(inst.Sample);
+                        if (v > maxShared) maxShared = v;
+                    }
+                }
+
+                SharedVramUsedMb = maxShared / 1048576.0;
                 VramUsedMb = max / 1048576.0;
                 if (_vramTotalBytes > 0)
                 {

@@ -769,7 +769,7 @@ namespace DesktopDock.Views
                 FontFamily = SansFont,
                 FontSize = 7.2 * s,
                 Foreground = DimBrush,
-                Margin = new Thickness(1, 0, 0, 1 * s)
+                Margin = new Thickness(1, 1 * s, 0, 0)
             });
 
             var valueRow = new StackPanel { Orientation = Orientation.Horizontal };
@@ -777,7 +777,7 @@ namespace DesktopDock.Views
             {
                 Text = "00",
                 FontFamily = NumFont,
-                FontSize = 21 * s,
+                FontSize = 23 * s,
                 Foreground = InkBrush,
                 VerticalAlignment = VerticalAlignment.Bottom
             };
@@ -801,7 +801,7 @@ namespace DesktopDock.Views
             {
                 Text = "",
                 FontFamily = SansFont,
-                FontSize = 7 * s,
+                FontSize = 7.4 * s,
                 Foreground = FaintBrush,
                 Margin = new Thickness(1, 2 * s, 0, 0)
             };
