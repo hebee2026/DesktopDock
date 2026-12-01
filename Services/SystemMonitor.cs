@@ -60,6 +60,56 @@ namespace DesktopDock.Services
         /// <summary>CPU 实时频率（MHz，按 PDH 性能百分比 × 基准频率估算）</summary>
         public static double CpuMhz { get; private set; }
 
+        /// <summary>基准频率（MHz）</summary>
+        public static int CpuBaseMhz { get; private set; }
+
+        /// <summary>每个逻辑处理器的占用率（任务管理器那种 24 格小图的数据源）</summary>
+        public static double[] CpuCores { get; } = new double[Environment.ProcessorCount];
+
+        private static PerformanceCounterCategory _cpuCoreCategory;
+        private static DateTime _cpuCoreCategoryAt = DateTime.MinValue;
+        private static readonly Dictionary<string, CounterSample> _cpuCorePrev =
+            new Dictionary<string, CounterSample>(StringComparer.Ordinal);
+
+        private static void SampleCpuCores()
+        {
+            try
+            {
+                if (_cpuCoreCategory == null || DateTime.Now - _cpuCoreCategoryAt > TimeSpan.FromSeconds(10))
+                {
+                    _cpuCoreCategoryAt = DateTime.Now;
+                    _cpuCoreCategory = new PerformanceCounterCategory("Processor Information");
+                }
+
+                InstanceDataCollectionCollection data = _cpuCoreCategory.ReadCategory();
+                InstanceDataCollection coll = FindCounter(data, "% Processor Time");
+                if (coll == null) return;
+
+                var next = new Dictionary<string, CounterSample>(StringComparer.Ordinal);
+                foreach (InstanceData inst in coll.Values)
+                {
+                    string name = inst.InstanceName;
+                    int comma = name.IndexOf(',');
+                    if (comma <= 0) continue;
+
+                    if (!int.TryParse(name.Substring(0, comma), out int cpu) || cpu != 0) continue;
+                    if (!int.TryParse(name.Substring(comma + 1), out int core)) continue;
+                    if (core < 0 || core >= CpuCores.Length) continue;
+
+                    double v = 0;
+                    if (_cpuCorePrev.TryGetValue(name, out CounterSample prev))
+                        v = CounterSample.Calculate(prev, inst.Sample);
+
+                    next[name] = inst.Sample;
+                    CpuCores[core] = Math.Max(0, Math.Min(100, v));
+                }
+
+                _cpuCorePrev.Clear();
+                foreach (var kv in next) _cpuCorePrev[kv.Key] = kv.Value;
+            }
+            catch { }
+        }
+
         /// <summary>内存用量（GB）</summary>
         public static double RamUsedGb { get; private set; }
         public static double RamTotalGb { get; private set; }
@@ -108,6 +158,7 @@ namespace DesktopDock.Services
                 SampleCpu();
                 SampleRam();
                 SampleCpuPerf();
+                SampleCpuCores();
                 SampleDisk();
                 SampleDiskSpeed();
                 SampleNet();
@@ -442,6 +493,7 @@ namespace DesktopDock.Services
             {
                 if (_cpuBaseMhz <= 0) _cpuBaseMhz = ReadBaseMhz();
                 if (_cpuBaseMhz <= 0) return;
+                CpuBaseMhz = _cpuBaseMhz;
 
                 if (_cpuPerf == null)
                     _cpuPerf = new PerformanceCounter("Processor Information", "% Processor Performance", "_Total", true);

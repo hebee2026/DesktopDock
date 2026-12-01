@@ -682,6 +682,8 @@ namespace DesktopDock.Views
                 FontFamily = MonoFont,
                 FontSize = 8.5 * s,
                 Foreground = InkBrush,
+                Width = 112 * s,
+                TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
             netRow.Children.Add(_netText);
@@ -862,8 +864,8 @@ namespace DesktopDock.Views
                         text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
                         unit = "%";
                         sub = SystemMonitor.CpuMhz > 0
-                            ? (SystemMonitor.CpuMhz / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "GHz"
-                            : "— GHz";
+                            ? Math.Round(SystemMonitor.CpuMhz).ToString("0", CultureInfo.InvariantCulture) + "MHz"
+                            : "— MHz";
                         break;
 
                     case "RAM":
@@ -895,7 +897,7 @@ namespace DesktopDock.Views
                     default:
                         text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
                         unit = "%";
-                        sub = "R " + FmtRate(SystemMonitor.DiskReadBps) + " W " + FmtRate(SystemMonitor.DiskWriteBps);
+                        sub = "↓ " + FmtRate(SystemMonitor.DiskReadBps) + "  ↑ " + FmtRate(SystemMonitor.DiskWriteBps);
                         break;
                 }
 
