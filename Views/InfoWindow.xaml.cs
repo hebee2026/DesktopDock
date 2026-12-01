@@ -162,8 +162,22 @@ namespace DesktopDock.Views
             ex |= WS_EX_NOACTIVATE;
             Native.SetWindowLongPtr(_hwnd, Native.GWL_EXSTYLE, new IntPtr(ex));
 
-            SystemMonitor.Sample();
-            UpdatePerf();
+            // 采样必须放后台线程：GPU/显存走 PDH 性能计数器，开机后第一次枚举要 3 秒左右，
+            // 放在 UI 线程上等于把 HUD 首帧一起拖住（2026-12-01 实测 HUD 到 16.5 秒才出来，
+            // 其中 3 秒就卡在这一行）。先让窗口用旧值画出来，采样回来再刷一次。
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                try { SystemMonitor.Sample(); } catch { }
+
+                try
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try { UpdatePerf(); } catch { }
+                    }));
+                }
+                catch { }
+            });
 
             _media.Start();
             _timer.Start();

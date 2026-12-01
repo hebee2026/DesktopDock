@@ -17,6 +17,9 @@ namespace DesktopDock
         private const string SummonEventName = @"Local\DesktopDock.Summon";
         private const string QuitEventName = @"Local\DesktopDock.Quit";
 
+        /// <summary>只量启动耗时然后退出（预热脚本拿它做 A/B）</summary>
+        public const string ProbeArg = "--probe";
+
         private Mutex _mutex;
         private bool _ownsMutex;
         private DockWindow _dock;
@@ -36,6 +39,51 @@ namespace DesktopDock
         private bool _quitting;
 
         public static AppSettings Settings { get; private set; }
+
+        /// <summary>
+        /// 进程创建到现在过了多少毫秒。用来区分「进程起来了」和「我们的代码跑起来了」——
+        /// 开机后第一次启动时这两者能差 8 秒，全是 CLR/WPF/依赖 DLL 的冷加载。
+        /// </summary>
+        private static long _procStartTicks;
+
+        private static long SinceProcessStartMs()
+        {
+            try
+            {
+                if (_procStartTicks == 0)
+                    _procStartTicks = Process.GetCurrentProcess().StartTime.Ticks;
+
+                return (long)((DateTime.Now.Ticks - _procStartTicks) / TimeSpan.TicksPerMillisecond);
+            }
+            catch
+            {
+                return -1;
+            }
+        }
+
+        /// <summary>进入我们代码时已经映射了多少个模块（冷启动慢在模块加载，这个数是最直接的证据）</summary>
+        private static string PreMainModules()
+        {
+            try
+            {
+                Process p = Process.GetCurrentProcess();
+                p.Refresh();
+
+                long bytes = 0;
+                int count = 0;
+                foreach (ProcessModule m in p.Modules)
+                {
+                    count++;
+                    try { bytes += m.ModuleMemorySize; } catch { }
+                }
+
+                return "mods=" + count + "/" + (bytes / 1024 / 1024) + "MB";
+            }
+            catch
+            {
+                return "mods=?";
+            }
+        }
 
         /// <summary>全局唯一的收纳盒窗口（HUD 顶带的搜索入口要用它）</summary>
         public static DockWindow DockInstance { get; private set; }
@@ -65,6 +113,22 @@ namespace DesktopDock
                 // 归位失败不影响主流程
             }
 
+            // ⓪ 开机预热：开机阶段以 SYSTEM 跑一次，把程序目录的文件与依赖程序集读进缓存，
+            //    登录时真正启动就不用再从冷盘读（实测「进程创建→第一行日志」有 8 秒耗在这上面）。
+            if (HasArg(args, Services.Warmup.Arg))
+            {
+                Shutdown(Services.Warmup.Run());
+                return;
+            }
+
+            // ⓪ 探针：只量「进程创建→到这里」用了多久，然后立刻退出。预热脚本用它做 A/B。
+            if (HasArg(args, ProbeArg))
+            {
+                SettingsStore.Log("probe elapsed_ms=" + SinceProcessStartMs() + " " + PreMainModules());
+                Shutdown(0);
+                return;
+            }
+
             // ① 被提升起来的助手进程：只负责写自启，不创建任何界面。
             if (HasArg(args, AutoStart.InstallTaskArg))
             {
@@ -85,6 +149,8 @@ namespace DesktopDock
             }
 
             SettingsStore.Log("=== start pid=" + Environment.ProcessId
+                              + " elapsed_ms=" + SinceProcessStartMs()
+                              + " " + PreMainModules()
                               + " args=[" + string.Join(" ", args) + "]");
 
             // ② 自我安装：从下载目录/沙箱目录直接运行会让整个进程被钉在 Low IL，
@@ -168,6 +234,7 @@ namespace DesktopDock
             DockInstance = _dock;
             _dock.Show();
             _dock.InitializeWindow();
+            SettingsStore.Log("dock 就绪 elapsed_ms=" + SinceProcessStartMs());
 
             StartEventListeners();
 
@@ -207,11 +274,15 @@ namespace DesktopDock
             // 壁纸左下角：CPU/RAM/GPU + 正在播放
             try
             {
+                SettingsStore.Log("HUD 开始构造 elapsed_ms=" + SinceProcessStartMs());
                 _info = new InfoWindow(Settings);
+                SettingsStore.Log("HUD 构造完成 elapsed_ms=" + SinceProcessStartMs());
                 _info.InitializeWindow();
+                SettingsStore.Log("HUD InitializeWindow 完成 elapsed_ms=" + SinceProcessStartMs());
                 if (Settings.InfoHudEnabled) _info.Show();
 
-                SettingsStore.Log("壁纸信息条已创建，enabled=" + Settings.InfoHudEnabled);
+                SettingsStore.Log("壁纸信息条已创建，enabled=" + Settings.InfoHudEnabled
+                                  + " elapsed_ms=" + SinceProcessStartMs());
             }
             catch (Exception ex)
             {
@@ -247,7 +318,7 @@ namespace DesktopDock
                 _tray.ExitRequested += Quit;
                 _tray.SetHideIconsChecked(Settings.HideDesktopIcons);
                 _tray.SetAutoStartChecked(Settings.StartWithWindows);
-                SettingsStore.Log("托盘图标已创建");
+                SettingsStore.Log("托盘图标已创建 elapsed_ms=" + SinceProcessStartMs());
             }
             catch (Exception ex)
             {

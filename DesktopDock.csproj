@@ -31,6 +31,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 开机预热脚本：必须以原生 PowerShell 5.1 跑（.NET Core 正是要预热的东西），
+         所以不能编译进程序，得跟着发布一起拷出去 -->
+    <None Update="warmup.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
   </ItemGroup>
