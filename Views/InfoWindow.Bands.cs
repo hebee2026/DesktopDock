@@ -787,7 +787,7 @@ namespace DesktopDock.Views
                 FontFamily = SansFont,
                 FontSize = 7.2 * s,
                 Foreground = DimBrush,
-                Margin = new Thickness(1, 0, 0, -3 * s)
+                Margin = new Thickness(1, 1 * s, 0, 0)
             });
 
             var valueRow = new StackPanel { Orientation = Orientation.Horizontal };
@@ -1439,7 +1439,7 @@ namespace DesktopDock.Views
             BrandTag.Margin = new Thickness(10 * s, 0, 0, 0);
             TopTime.FontSize = 12.5 * s;
             TopDate.FontSize = 7.2 * s;
-            TopStats.Margin = new Thickness(0);
+            TopStats.Margin = new Thickness(48 * s, 0, 0, 0);
             SearchField.Width = 300 * s;
             SearchField.Height = 32 * s;
             SearchHintBand.FontSize = 9.5 * s;

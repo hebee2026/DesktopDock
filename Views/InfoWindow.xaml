@@ -240,7 +240,7 @@
 
         <!-- 指标格由代码构建（CPU / RAM / GPU / DISK） -->
         <StackPanel x:Name="TopStats" Grid.Column="1" Orientation="Horizontal"
-                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" />
+                    HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,0" />
 
         <!-- 工具：计算器 / 便签 / 搜索 -->
         <StackPanel x:Name="TopTools" Grid.Column="3" Orientation="Horizontal"
