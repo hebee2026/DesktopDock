@@ -56,8 +56,7 @@ namespace DesktopDock.Views
         private readonly List<BandStat> _bandStats = new List<BandStat>();
         private TextBlock _gpu0Value;
         private TextBlock _gpu1Value;
-        private TextBlock _netDownText;
-        private TextBlock _netUpText;
+        private TextBlock _netText;
 
         private TextBlock _bandTime;
         private TextBlock _bandSeconds;
@@ -654,14 +653,14 @@ namespace DesktopDock.Views
             _gpu0Value = AddMetaRow("GPU0", s);
             _gpu1Value = AddMetaRow("GPU1", s);
 
-            // 网速：挂在 GPU0/1 下面
-            var net1 = new StackPanel
+            // 网速：单排，挂在 GPU0/1 下面
+            var netRow = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 6 * s, 0, 2 * s)
+                Margin = new Thickness(0, 8 * s, 0, 0)
             };
-            net1.Children.Add(new TextBlock
+            netRow.Children.Add(new TextBlock
             {
                 Text = TrackText("NET"),
                 FontFamily = SansFont,
@@ -670,43 +669,16 @@ namespace DesktopDock.Views
                 Width = 40 * s,
                 VerticalAlignment = VerticalAlignment.Center
             });
-            _netDownText = new TextBlock
+            _netText = new TextBlock
             {
-                Text = "↓ --",
+                Text = "↑ --  ↓ --",
                 FontFamily = MonoFont,
                 FontSize = 8.5 * s,
                 Foreground = InkBrush,
-                Width = 58 * s,
-                TextAlignment = TextAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            net1.Children.Add(_netDownText);
-            GpuMeta.Children.Add(net1);
-
-            var net2 = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Right
-            };
-            net2.Children.Add(new TextBlock
-            {
-                Text = "",
-                FontFamily = SansFont,
-                FontSize = 7.2 * s,
-                Width = 40 * s
-            });
-            _netUpText = new TextBlock
-            {
-                Text = "↑ --",
-                FontFamily = MonoFont,
-                FontSize = 8.5 * s,
-                Foreground = DimBrush,
-                Width = 58 * s,
-                TextAlignment = TextAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            net2.Children.Add(_netUpText);
-            GpuMeta.Children.Add(net2);
+            netRow.Children.Add(_netText);
+            GpuMeta.Children.Add(netRow);
 
             // 中间四格
             TopStats.Children.Clear();
@@ -888,9 +860,10 @@ namespace DesktopDock.Views
                         break;
 
                     case "RAM":
-                        text = SystemMonitor.RamUsedGb.ToString("0.0", CultureInfo.InvariantCulture);
-                        unit = "G";
-                        sub = SystemMonitor.RamTotalGb.ToString("0.0", CultureInfo.InvariantCulture) + "G 总";
+                        text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+                        unit = "%";
+                        sub = SystemMonitor.RamUsedGb.ToString("0.0", CultureInfo.InvariantCulture) + "G / "
+                              + SystemMonitor.RamTotalGb.ToString("0.0", CultureInfo.InvariantCulture) + "G";
                         break;
 
                     case "GPU":
@@ -905,9 +878,10 @@ namespace DesktopDock.Views
                         break;
 
                     case "VRAM":
-                        text = (SystemMonitor.VramUsedMb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture);
-                        unit = "G";
-                        sub = (SystemMonitor.VramTotalMb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + "G";
+                        text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+                        unit = "%";
+                        sub = (SystemMonitor.VramUsedMb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + "G / "
+                              + (SystemMonitor.VramTotalMb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + "G";
                         break;
 
                     case "DISK":
@@ -946,8 +920,8 @@ namespace DesktopDock.Views
             if (_gpu1Value != null)
                 _gpu1Value.Text = ((int)Math.Round(SystemMonitor.Gpu1Percent)).ToString("00", CultureInfo.InvariantCulture) + "%";
 
-            if (_netDownText != null) _netDownText.Text = "↓ " + FmtRate(SystemMonitor.NetDownBps);
-            if (_netUpText != null) _netUpText.Text = "↑ " + FmtRate(SystemMonitor.NetUpBps);
+            if (_netText != null)
+                _netText.Text = "↑ " + FmtRate(SystemMonitor.NetUpBps) + "  ↓ " + FmtRate(SystemMonitor.NetDownBps);
         }
 
         // ───────────────────── 底带：刷新 ─────────────────────
