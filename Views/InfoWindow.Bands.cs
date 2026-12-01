@@ -42,7 +42,10 @@ namespace DesktopDock.Views
 
         private sealed class BandStat
         {
+            public string Id;
             public TextBlock Value;
+            public TextBlock Unit;
+            public TextBlock Sub;
             public Border Fill;
             public Border Track;
             public Func<double> Read;
@@ -53,6 +56,8 @@ namespace DesktopDock.Views
         private readonly List<BandStat> _bandStats = new List<BandStat>();
         private TextBlock _gpu0Value;
         private TextBlock _gpu1Value;
+        private TextBlock _netDownText;
+        private TextBlock _netUpText;
 
         private TextBlock _bandTime;
         private TextBlock _bandSeconds;
@@ -558,6 +563,18 @@ namespace DesktopDock.Views
             }
         }
 
+        private void CalcButton_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            CalculatorWindow.ShowWindow();
+        }
+
+        private void NotesButton_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            NotesWindow.ShowWindow();
+        }
+
         /// <summary>顶带搜索框：拉出整机搜索面板（不再呼出收纳盒）</summary>
         private void SearchField_Click(object sender, RoutedEventArgs e)
         {
@@ -636,6 +653,60 @@ namespace DesktopDock.Views
             GpuMeta.Children.Clear();
             _gpu0Value = AddMetaRow("GPU0", s);
             _gpu1Value = AddMetaRow("GPU1", s);
+
+            // 网速：挂在 GPU0/1 下面
+            var net1 = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 6 * s, 0, 2 * s)
+            };
+            net1.Children.Add(new TextBlock
+            {
+                Text = TrackText("NET"),
+                FontFamily = SansFont,
+                FontSize = 7.2 * s,
+                Foreground = FaintBrush,
+                Width = 40 * s,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            _netDownText = new TextBlock
+            {
+                Text = "↓ --",
+                FontFamily = MonoFont,
+                FontSize = 8.5 * s,
+                Foreground = InkBrush,
+                Width = 58 * s,
+                TextAlignment = TextAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            net1.Children.Add(_netDownText);
+            GpuMeta.Children.Add(net1);
+
+            var net2 = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right
+            };
+            net2.Children.Add(new TextBlock
+            {
+                Text = "",
+                FontFamily = SansFont,
+                FontSize = 7.2 * s,
+                Width = 40 * s
+            });
+            _netUpText = new TextBlock
+            {
+                Text = "↑ --",
+                FontFamily = MonoFont,
+                FontSize = 8.5 * s,
+                Foreground = DimBrush,
+                Width = 58 * s,
+                TextAlignment = TextAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            net2.Children.Add(_netUpText);
+            GpuMeta.Children.Add(net2);
 
             // 中间四格
             TopStats.Children.Clear();
@@ -744,13 +815,23 @@ namespace DesktopDock.Views
             valueRow.Children.Add(unit);
             cell.Children.Add(valueRow);
 
+            var sub = new TextBlock
+            {
+                Text = "",
+                FontFamily = SansFont,
+                FontSize = 7 * s,
+                Foreground = FaintBrush,
+                Margin = new Thickness(1, 2 * s, 0, 0)
+            };
+            cell.Children.Add(sub);
+
             double width = 92 * s;
             var track = new Border
             {
                 Width = width,
                 Height = 3 * s,
                 Background = TrackBrush,
-                Margin = new Thickness(1, 9 * s, 0, 0),
+                Margin = new Thickness(1, 5 * s, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Left
             };
 
@@ -765,7 +846,26 @@ namespace DesktopDock.Views
             cell.Children.Add(track);
             TopStats.Children.Add(cell);
 
-            _bandStats.Add(new BandStat { Value = value, Fill = fill, Track = track, Read = read, Max = max });
+            _bandStats.Add(new BandStat
+            {
+                Id = label,
+                Value = value,
+                Unit = unit,
+                Sub = sub,
+                Fill = fill,
+                Track = track,
+                Read = read,
+                Max = max
+            });
+        }
+
+        private static string FmtRate(double bytesPerSec)
+        {
+            double v = Math.Max(0, bytesPerSec);
+            if (v >= 1073741824) return (v / 1073741824).ToString("0.0", CultureInfo.InvariantCulture) + "G";
+            if (v >= 1048576) return (v / 1048576).ToString("0.0", CultureInfo.InvariantCulture) + "M";
+            if (v >= 1024) return (v / 1024).ToString("0", CultureInfo.InvariantCulture) + "K";
+            return "0";
         }
 
         private void UpdateBandStats()
@@ -774,8 +874,53 @@ namespace DesktopDock.Views
             {
                 double v = Math.Max(0, Math.Min(stat.Max, stat.Read()));
 
-                string text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+                string text;
+                string unit;
+                string sub;
+                switch (stat.Id)
+                {
+                    case "CPU":
+                        text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+                        unit = "%";
+                        sub = SystemMonitor.CpuMhz > 0
+                            ? (SystemMonitor.CpuMhz / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "GHz"
+                            : "— GHz";
+                        break;
+
+                    case "RAM":
+                        text = SystemMonitor.RamUsedGb.ToString("0.0", CultureInfo.InvariantCulture);
+                        unit = "G";
+                        sub = SystemMonitor.RamTotalGb.ToString("0.0", CultureInfo.InvariantCulture) + "G 总";
+                        break;
+
+                    case "GPU":
+                        text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+                        unit = "%";
+                        sub = (GpuSensors.TempC > 0
+                                  ? Math.Round(GpuSensors.TempC).ToString("0", CultureInfo.InvariantCulture) + "°"
+                                  : "—°")
+                              + (GpuSensors.CoreMhz > 0
+                                  ? " · " + (GpuSensors.CoreMhz / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "G"
+                                  : "");
+                        break;
+
+                    case "VRAM":
+                        text = (SystemMonitor.VramUsedMb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture);
+                        unit = "G";
+                        sub = (SystemMonitor.VramTotalMb / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + "G";
+                        break;
+
+                    case "DISK":
+                    default:
+                        text = ((int)Math.Round(v)).ToString("00", CultureInfo.InvariantCulture);
+                        unit = "%";
+                        sub = "R " + FmtRate(SystemMonitor.DiskReadBps) + " W " + FmtRate(SystemMonitor.DiskWriteBps);
+                        break;
+                }
+
                 if (stat.Value.Text != text) stat.Value.Text = text;
+                if (stat.Unit.Text != unit) stat.Unit.Text = unit;
+                if (stat.Sub.Text != sub) stat.Sub.Text = sub;
 
                 double width = stat.Track.Width > 0 ? stat.Track.Width : 92;
                 double target = Math.Max(0, width * v / Math.Max(1, stat.Max));
@@ -800,6 +945,9 @@ namespace DesktopDock.Views
                 _gpu0Value.Text = ((int)Math.Round(SystemMonitor.Gpu0Percent)).ToString("00", CultureInfo.InvariantCulture) + "%";
             if (_gpu1Value != null)
                 _gpu1Value.Text = ((int)Math.Round(SystemMonitor.Gpu1Percent)).ToString("00", CultureInfo.InvariantCulture) + "%";
+
+            if (_netDownText != null) _netDownText.Text = "↓ " + FmtRate(SystemMonitor.NetDownBps);
+            if (_netUpText != null) _netUpText.Text = "↑ " + FmtRate(SystemMonitor.NetUpBps);
         }
 
         // ───────────────────── 底带：刷新 ─────────────────────
@@ -906,7 +1054,7 @@ namespace DesktopDock.Views
             for (int j = from; j < from + count2; j++)
             {
                 int trackIndex = visible[j];
-                bool current = trackIndex == _local.Index;
+                bool current = _usingLocal && trackIndex == _local.Index;
 
                 var row = new Grid { Height = 31 * s };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26 * s) });
@@ -1292,6 +1440,22 @@ namespace DesktopDock.Views
             SearchField.Width = 300 * s;
             SearchField.Height = 32 * s;
             SearchHintBand.FontSize = 9.5 * s;
+
+            if (CalcBtn != null)
+            {
+                CalcBtn.Width = 56 * s;
+                CalcBtn.Height = 30 * s;
+                CalcBtn.FontSize = 9 * s;
+                CalcBtn.Margin = new Thickness(0, 0, 8 * s, 0);
+            }
+
+            if (NotesBtn != null)
+            {
+                NotesBtn.Width = 46 * s;
+                NotesBtn.Height = 30 * s;
+                NotesBtn.FontSize = 9 * s;
+                NotesBtn.Margin = new Thickness(0, 0, 8 * s, 0);
+            }
 
             BuildBandChrome(s);
 

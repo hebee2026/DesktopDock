@@ -57,6 +57,21 @@ namespace DesktopDock.Services
         /// <summary>磁盘活动时间（%）</summary>
         public static double DiskPercent { get; private set; }
 
+        /// <summary>CPU 实时频率（MHz，按 PDH 性能百分比 × 基准频率估算）</summary>
+        public static double CpuMhz { get; private set; }
+
+        /// <summary>内存用量（GB）</summary>
+        public static double RamUsedGb { get; private set; }
+        public static double RamTotalGb { get; private set; }
+
+        /// <summary>磁盘读写速度（字节/秒）</summary>
+        public static double DiskReadBps { get; private set; }
+        public static double DiskWriteBps { get; private set; }
+
+        /// <summary>以太网上传/下载速度（字节/秒）</summary>
+        public static double NetDownBps { get; private set; }
+        public static double NetUpBps { get; private set; }
+
         /// <summary>显存：所有适配器里占用最高的那块（MB）与占比</summary>
         public static double VramUsedMb { get; private set; }
         public static double VramTotalMb { get; private set; }
@@ -92,8 +107,17 @@ namespace DesktopDock.Services
             {
                 SampleCpu();
                 SampleRam();
-                if (!_diagnoseNoGpu) { SampleGpu(); SampleVram(); }
+                SampleCpuPerf();
                 SampleDisk();
+                SampleDiskSpeed();
+                SampleNet();
+                if (!_diagnoseNoGpu) { SampleGpu(); SampleVram(); }
+
+                if (DateTime.Now - _gpuSensorAt > TimeSpan.FromSeconds(2))
+                {
+                    _gpuSensorAt = DateTime.Now;
+                    try { GpuSensors.Sample(); } catch { }
+                }
             }
         }
 
@@ -144,6 +168,8 @@ namespace DesktopDock.Services
                 var status = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
                 if (!GlobalMemoryStatusEx(ref status)) return;
                 RamPercent = Math.Max(0, Math.Min(100, status.dwMemoryLoad));
+                RamTotalGb = status.ullTotalPhys / 1073741824.0;
+                RamUsedGb = (status.ullTotalPhys - status.ullAvailPhys) / 1073741824.0;
             }
             catch
             {
@@ -401,6 +427,113 @@ namespace DesktopDock.Services
         }
 
         private static PerformanceCounter _diskCounter;
+        private static PerformanceCounter _cpuPerf;
+        private static int _cpuBaseMhz;
+        private static PerformanceCounter _diskReadCounter, _diskWriteCounter;
+        private static PerformanceCounter _netRecvCounter, _netSendCounter;
+        private static string _netInstance = "";
+        private static DateTime _netSyncAt = DateTime.MinValue;
+        private static DateTime _gpuSensorAt = DateTime.MinValue;
+
+        /// <summary>CPU 频率：% Processor Performance × 基准 MHz</summary>
+        private static void SampleCpuPerf()
+        {
+            try
+            {
+                if (_cpuBaseMhz <= 0) _cpuBaseMhz = ReadBaseMhz();
+                if (_cpuBaseMhz <= 0) return;
+
+                if (_cpuPerf == null)
+                    _cpuPerf = new PerformanceCounter("Processor Information", "% Processor Performance", "_Total", true);
+
+                double pct = _cpuPerf.NextValue();
+                if (pct > 0 && pct < 400) CpuMhz = _cpuBaseMhz * pct / 100.0;
+            }
+            catch { }
+        }
+
+        private static int ReadBaseMhz()
+        {
+            try
+            {
+                using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    @"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
+                {
+                    object v = key?.GetValue("~MHz");
+                    if (v is int i) return i;
+                    if (v != null) return Convert.ToInt32(v);
+                }
+            }
+            catch { }
+            return 0;
+        }
+
+        private static void SampleDiskSpeed()
+        {
+            try
+            {
+                if (_diskReadCounter == null)
+                {
+                    _diskReadCounter = new PerformanceCounter("PhysicalDisk", "Disk Read Bytes/sec", "_Total", true);
+                    _diskWriteCounter = new PerformanceCounter("PhysicalDisk", "Disk Write Bytes/sec", "_Total", true);
+                }
+
+                double r = _diskReadCounter.NextValue();
+                double w = _diskWriteCounter.NextValue();
+                if (r >= 0) DiskReadBps = r;
+                if (w >= 0) DiskWriteBps = w;
+            }
+            catch { }
+        }
+
+        private static void SampleNet()
+        {
+            try
+            {
+                if (_netRecvCounter == null || DateTime.Now - _netSyncAt > TimeSpan.FromSeconds(30))
+                    SyncNet();
+
+                if (_netRecvCounter == null) return;
+
+                double down = _netRecvCounter.NextValue();
+                double up = _netSendCounter.NextValue();
+                if (down >= 0) NetDownBps = down;
+                if (up >= 0) NetUpBps = up;
+            }
+            catch { }
+        }
+
+        private static void SyncNet()
+        {
+            _netSyncAt = DateTime.Now;
+            try
+            {
+                string[] names = new PerformanceCounterCategory("Network Interface").GetInstanceNames();
+                string pick = null;
+                foreach (string n in names)
+                {
+                    if (n.IndexOf("Loopback", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (n.IndexOf("isatap", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (n.IndexOf("Teredo", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (n.IndexOf("Bluetooth", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (n.IndexOf("vEthernet", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    pick = n;
+                    break;
+                }
+
+                if (pick == null || pick == _netInstance) return;
+
+                try { _netRecvCounter?.Dispose(); } catch { }
+                try { _netSendCounter?.Dispose(); } catch { }
+
+                _netRecvCounter = new PerformanceCounter("Network Interface", "Bytes Received/sec", pick, true);
+                _netSendCounter = new PerformanceCounter("Network Interface", "Bytes Sent/sec", pick, true);
+                _netInstance = pick;
+                SettingsStore.Log("网卡计数器: " + pick);
+            }
+            catch (Exception ex) { SettingsStore.Log("网卡计数器失败: " + ex.Message); }
+        }
+
         private static void SampleDisk()
         {
             try

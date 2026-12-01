@@ -38,6 +38,7 @@ namespace DesktopDock.Views
         private readonly AudioSpectrum _spectrum = new AudioSpectrum();
 
         private PlaylistWindow _playlist;
+        private bool _usingLocal;   // 当前显示的是本地播放器，还是系统媒体会话
         private bool _seeking;
 
         private IntPtr _hwnd;
@@ -758,8 +759,16 @@ namespace DesktopDock.Views
 
         private void UpdateMusic()
         {
+            NowPlaying now = _media.Current;
+            bool sysPlaying = now.HasSession && now.IsPlaying && !string.IsNullOrWhiteSpace(now.Title);
+            bool localPlaying = _local.HasTrack && _local.IsPlaying;
+
+            // 谁在播谁优先：本地停了（暂停）而别的播放器在放（PotPlayer/浏览器等），
+            // 就切到系统媒体会话，别再挂着本地那首暂停的歌
+            _usingLocal = _local.HasTrack && (localPlaying || !sysPlaying);
+
             // 本地列表里点开的歌优先显示（能精确 seek）
-            if (_local.HasTrack)
+            if (_usingLocal)
             {
                 LoadLyrics(_local.CurrentPath);
 
@@ -771,8 +780,6 @@ namespace DesktopDock.Views
                     _local.Failed ? "无法播放（格式不支持）" : (_local.IsPlaying ? "正在播放" : "已暂停"));
                 return;
             }
-
-            NowPlaying now = _media.Current;
 
             if (!now.HasSession || string.IsNullOrWhiteSpace(now.Title))
             {
@@ -1327,7 +1334,7 @@ namespace DesktopDock.Views
 
         private void SeekTo(double ratio)
         {
-            if (_local.HasTrack)
+            if (_usingLocal)
             {
                 if (_local.Duration > TimeSpan.Zero)
                     _local.Seek(TimeSpan.FromTicks((long)(_local.Duration.Ticks * ratio)));
@@ -1346,7 +1353,7 @@ namespace DesktopDock.Views
         {
             e.Handled = true;
 
-            if (_local.HasTrack)
+            if (_usingLocal)
             {
                 _local.TogglePlayPause();
                 return;
@@ -1360,7 +1367,7 @@ namespace DesktopDock.Views
         {
             e.Handled = true;
 
-            if (_local.HasTrack)
+            if (_usingLocal)
             {
                 _local.Next();
                 return;
@@ -1374,7 +1381,7 @@ namespace DesktopDock.Views
         {
             e.Handled = true;
 
-            if (_local.HasTrack)
+            if (_usingLocal)
             {
                 _local.Previous();
                 return;

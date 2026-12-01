@@ -229,11 +229,11 @@ namespace DesktopDock.Services
 
                 // 等封面的这段时间里可能又换歌了，只在这个 key 仍是当前曲目时才应用
                 if (cover != null && key == _loadedKey)
-                SettingsStore.Log("封面读取 key=" + key + " 结果=" + (cover == null ? "null" : "ok") + " 当前key=" + _loadedKey);
                 {
                     Current.Cover = cover;
                     Current.CoverKey = key;
-                    SettingsStore.Log("封面采用 key=" + key + " 尺寸=" + cover.PixelWidth + "x" + cover.PixelHeight);
+                    if (cover.PixelWidth > 0)
+                        SettingsStore.Log("封面采用 key=" + key + " 尺寸=" + cover.PixelWidth + "x" + cover.PixelHeight);
                     Notify();
                 }
             }

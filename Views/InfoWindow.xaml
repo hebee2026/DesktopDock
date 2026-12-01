@@ -230,10 +230,16 @@
         <StackPanel x:Name="TopStats" Grid.Column="1" Orientation="Horizontal"
                     HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,0" />
 
-        <!-- 搜索入口：点一下打开收纳盒并聚焦搜索 -->
-        <Button x:Name="SearchField" Grid.Column="3" VerticalAlignment="Center" Height="32"
-                Width="300" Cursor="Hand" Margin="24,0,26,0" Click="SearchField_Click"
-                Focusable="False" BorderThickness="0" Background="Transparent">
+        <!-- 工具：计算器 / 便签 / 搜索 -->
+        <StackPanel x:Name="TopTools" Grid.Column="3" Orientation="Horizontal"
+                    VerticalAlignment="Center" Margin="24,0,26,0">
+          <Button x:Name="CalcBtn" Style="{StaticResource BandTextButton}" Content="计算器"
+                  Width="56" Height="30" Margin="0,0,8,0" Click="CalcButton_Click" />
+          <Button x:Name="NotesBtn" Style="{StaticResource BandTextButton}" Content="便签"
+                  Width="46" Height="30" Margin="0,0,8,0" Click="NotesButton_Click" />
+          <Button x:Name="SearchField" VerticalAlignment="Center" Height="32"
+                  Width="300" Cursor="Hand" Click="SearchField_Click"
+                  Focusable="False" BorderThickness="0" Background="Transparent">
           <Button.Template>
             <ControlTemplate TargetType="Button">
               <Border x:Name="bd" Background="#0A1A1C18" BorderBrush="#2E1A1C18" BorderThickness="1">
@@ -261,6 +267,7 @@
                        FontSize="9.5" Foreground="#A6A89C" Margin="9,0,0,0" VerticalAlignment="Center" />
           </Grid>
         </Button>
+        </StackPanel>
 
         <!-- 右侧：GPU0/GPU1 读数 + 日期时间 -->
         <StackPanel x:Name="TopMeta" Grid.Column="4" Orientation="Horizontal"
