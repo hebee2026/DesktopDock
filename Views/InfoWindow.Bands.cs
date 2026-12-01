@@ -682,8 +682,9 @@ namespace DesktopDock.Views
                 FontFamily = MonoFont,
                 FontSize = 8.5 * s,
                 Foreground = InkBrush,
-                Width = 112 * s,
-                TextAlignment = TextAlignment.Right,
+                Width = 104 * s,
+                TextAlignment = TextAlignment.Left,
+                Margin = new Thickness(2 * s, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
             netRow.Children.Add(_netText);

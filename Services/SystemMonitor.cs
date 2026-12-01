@@ -252,6 +252,7 @@ namespace DesktopDock.Services
                 // 同一个 LUID = 同一块显卡。注意：任务管理器显示的是"最忙的那个引擎"，
                 // 不是所有引擎相加（相加会轻松超过 100%）。
                 var byLuid = new Dictionary<string, double>(StringComparer.Ordinal);
+                var engineByLuid = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
                 var nextPrev = new Dictionary<string, CounterSample>(StringComparer.Ordinal);
                 foreach (InstanceData inst in util.Values)
                 {
@@ -265,6 +266,17 @@ namespace DesktopDock.Services
                     string key = LuidKey(inst.InstanceName);
                     if (!byLuid.TryGetValue(key, out double prevVal)) byLuid[key] = v;
                     else if (v > prevVal) byLuid[key] = v;      // 取最大，不求和
+
+                    string eng = EngType(inst.InstanceName);
+                    if (eng != null)
+                    {
+                        if (!engineByLuid.TryGetValue(key, out Dictionary<string, double> map))
+                        {
+                            map = new Dictionary<string, double>(StringComparer.Ordinal);
+                            engineByLuid[key] = map;
+                        }
+                        if (!map.TryGetValue(eng, out double ep) || v > ep) map[eng] = v;
+                    }
                 }
 
                 _gpuPrev.Clear();
@@ -300,8 +312,20 @@ namespace DesktopDock.Services
                 double a = keys.Count > 0 ? Math.Max(0, Math.Min(100, byLuid[keys[0]])) : 0;
                 double b = keys.Count > 1 ? Math.Max(0, Math.Min(100, byLuid[keys[1]])) : 0;
 
-                if (SwapGpuOrder) { Gpu0Percent = b; Gpu1Percent = a; }
-                else { Gpu0Percent = a; Gpu1Percent = b; }
+                _engineByLuid = engineByLuid;
+
+                if (SwapGpuOrder)
+                {
+                    Gpu0Percent = b; Gpu1Percent = a;
+                    Gpu0Luid = keys.Count > 1 ? keys[1] : "";
+                    Gpu1Luid = keys.Count > 0 ? keys[0] : "";
+                }
+                else
+                {
+                    Gpu0Percent = a; Gpu1Percent = b;
+                    Gpu0Luid = keys.Count > 0 ? keys[0] : "";
+                    Gpu1Luid = keys.Count > 1 ? keys[1] : "";
+                }
 
                 // 总占用 = 两块真卡之和，上限 200
                 GpuPercent = Math.Max(0, Math.Min(200, Gpu0Percent + Gpu1Percent));
@@ -320,6 +344,37 @@ namespace DesktopDock.Services
         {
             var m = LuidRe.Match(instance ?? "");
             return m.Success ? (m.Groups[1].Value + "_" + m.Groups[2].Value).ToUpperInvariant() : "?";
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex EngRe =
+            new System.Text.RegularExpressions.Regex(@"engtype_([A-Za-z0-9]+)");
+
+        private static string EngType(string instance)
+        {
+            var m = EngRe.Match(instance ?? "");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
+        /// <summary>按 LUID 分引擎的占用（3D / Copy / Compute / VideoDecode …），键是 engtype</summary>
+        private static Dictionary<string, Dictionary<string, double>> _engineByLuid =
+            new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
+
+        public static string Gpu0Luid { get; private set; } = "";
+        public static string Gpu1Luid { get; private set; } = "";
+
+        public static double EnginePercent(string luid, string eng)
+        {
+            if (string.IsNullOrEmpty(luid) || string.IsNullOrEmpty(eng)) return 0;
+            if (_engineByLuid.TryGetValue(luid, out Dictionary<string, double> map) &&
+                map.TryGetValue(eng, out double v)) return v;
+            return 0;
+        }
+
+        public static IEnumerable<string> EngineTypes(string luid)
+        {
+            if (string.IsNullOrEmpty(luid)) yield break;
+            if (!_engineByLuid.TryGetValue(luid, out Dictionary<string, double> map)) yield break;
+            foreach (string k in map.Keys) yield return k;
         }
 
         // ── 显存：GPU Adapter Memory / Dedicated Usage（字节），容量取注册表里最大的一块 ──

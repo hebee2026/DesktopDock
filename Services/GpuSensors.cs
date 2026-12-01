@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using LibreHardwareMonitor.Hardware;
 using DesktopDock.Services;
 
@@ -11,20 +12,34 @@ namespace DesktopDock.Services
     /// </summary>
     public static class GpuSensors
     {
+        public sealed class AdapterInfo
+        {
+            public string Name;
+            public HardwareType Type;
+            public bool Discrete;
+            public double TempC;
+            public double CoreMhz;
+        }
+
         private static Computer _computer;
         private static IHardware _gpu;
         private static DateTime _nextTry = DateTime.MinValue;
         private static bool _logged;
 
+        public static List<AdapterInfo> Adapters { get; } = new List<AdapterInfo>();
+
         public static bool Available => _gpu != null;
         public static double TempC { get; private set; }
         public static double CoreMhz { get; private set; }
+
+        private static bool IsGpu(HardwareType t) =>
+            t == HardwareType.GpuAmd || t == HardwareType.GpuNvidia || t == HardwareType.GpuIntel;
 
         public static void Sample()
         {
             try
             {
-                if (_gpu == null)
+                if (_computer == null)
                 {
                     if (DateTime.Now < _nextTry) return;
                     _nextTry = DateTime.Now.AddSeconds(30);
@@ -41,37 +56,63 @@ namespace DesktopDock.Services
                         }
                     }
 
+                    if (_gpu == null)
+                    {
+                        foreach (IHardware hw in _computer.Hardware)
+                        {
+                            if (hw.HardwareType == HardwareType.GpuIntel) { _gpu = hw; break; }
+                        }
+                    }
+
                     if (!_logged)
                     {
                         _logged = true;
                         SettingsStore.Log(_gpu != null
                             ? "GPU 传感器: " + _gpu.Name
-                            : "GPU 传感器: 没有独立显卡");
+                            : "GPU 传感器: 没有可识别的显卡");
                     }
                 }
 
-                if (_gpu == null) return;
+                if (_computer == null) return;
 
-                _gpu.Update();
-                foreach (ISensor s in _gpu.Sensors)
+                Adapters.Clear();
+                foreach (IHardware hw in _computer.Hardware)
                 {
-                    if (!s.Value.HasValue) continue;
+                    if (!IsGpu(hw.HardwareType)) continue;
 
-                    if (s.SensorType == SensorType.Temperature &&
-                        s.Name.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0)
+                    hw.Update();
+                    var ai = new AdapterInfo
                     {
-                        TempC = s.Value.Value;
+                        Name = hw.Name,
+                        Type = hw.HardwareType,
+                        Discrete = hw.HardwareType == HardwareType.GpuAmd || hw.HardwareType == HardwareType.GpuNvidia
+                    };
+
+                    foreach (ISensor s in hw.Sensors)
+                    {
+                        if (!s.Value.HasValue) continue;
+
+                        bool isCore = s.Name.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                        if (s.SensorType == SensorType.Temperature && isCore && ai.TempC <= 0)
+                            ai.TempC = s.Value.Value;
+                        else if (s.SensorType == SensorType.Clock && isCore && ai.CoreMhz <= 0)
+                            ai.CoreMhz = s.Value.Value;
                     }
-                    else if (s.SensorType == SensorType.Clock &&
-                             s.Name.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0)
+
+                    Adapters.Add(ai);
+
+                    if (hw == _gpu)
                     {
-                        CoreMhz = s.Value.Value;
+                        TempC = ai.TempC;
+                        CoreMhz = ai.CoreMhz;
                     }
                 }
             }
             catch (Exception ex)
             {
                 _gpu = null;
+                Adapters.Clear();
                 try { _computer?.Close(); } catch { }
                 _computer = null;
                 SettingsStore.Log("GPU 传感器读取失败: " + ex.Message);
