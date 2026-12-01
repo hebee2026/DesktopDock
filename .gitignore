@@ -3,6 +3,8 @@ bin/
 obj/
 dist/
 publish/
+# 单文件发布产物：一个 exe 就 172MB，GitHub 单文件上限 100MB，绝不能进仓库
+publish_newui/
 *.user
 *.suo
 
