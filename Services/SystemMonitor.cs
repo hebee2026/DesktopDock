@@ -113,6 +113,8 @@ namespace DesktopDock.Services
         /// <summary>内存用量（GB）</summary>
         public static double RamUsedGb { get; private set; }
         public static double RamTotalGb { get; private set; }
+        public static double RamAvailGb { get; private set; }
+        public static double RamCommittedGb { get; private set; }
 
         /// <summary>磁盘读写速度（字节/秒）</summary>
         public static double DiskReadBps { get; private set; }
@@ -221,6 +223,8 @@ namespace DesktopDock.Services
                 RamPercent = Math.Max(0, Math.Min(100, status.dwMemoryLoad));
                 RamTotalGb = status.ullTotalPhys / 1073741824.0;
                 RamUsedGb = (status.ullTotalPhys - status.ullAvailPhys) / 1073741824.0;
+                RamAvailGb = status.ullAvailPhys / 1073741824.0;
+                RamCommittedGb = (status.ullTotalPageFile - status.ullAvailPageFile) / 1073741824.0;
             }
             catch
             {

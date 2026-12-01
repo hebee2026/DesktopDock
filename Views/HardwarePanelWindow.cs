@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -14,9 +17,8 @@ using DesktopDock.Services;
 namespace DesktopDock.Views
 {
     /// <summary>
-    /// 硬件详情：任务管理器「性能」页的样子——左侧设备栏，右侧 60 秒折线图。
-    /// CPU 24 格；内存/磁盘/以太网各一张；GPU 0/1 带 3D/Copy/Compute/Video 分引擎；NPU 只列信息。
-    /// 1Hz 刷新，不做 60fps 动画。
+    /// 硬件详情：任务管理器「性能」页的紧凑版。左侧设备栏，右侧折线图 + 明细。
+    /// 只列本机真实存在且能读到数据的设备：CPU / 内存 / 磁盘 / 以太网 / GPU。
     /// </summary>
     public sealed class HardwarePanelWindow : Window
     {
@@ -27,7 +29,7 @@ namespace DesktopDock.Views
         private readonly TranslateTransform _slide = new TranslateTransform();
         private readonly DispatcherTimer _timer;
 
-        private static readonly string[] ItemTitles = { "CPU", "内存", "磁盘", "以太网", "NPU", "GPU 0", "GPU 1" };
+        private static readonly string[] ItemTitles = { "CPU", "内存", "磁盘", "以太网", "GPU" };
         private static readonly string[] EngineNames = { "3D", "Copy", "Compute", "Video" };
 
         private readonly Button[] _sideButtons = new Button[ItemTitles.Length];
@@ -36,39 +38,40 @@ namespace DesktopDock.Views
         private readonly ContentControl _host = new ContentControl();
         private int _active;
 
-        // CPU
         private MiniChart[] _coreCharts;
         private double[][] _coreBufs;
         private readonly TextBlock _cpuNow = new TextBlock();
         private readonly TextBlock _cpuInfo = new TextBlock();
 
-        // 内存 / 磁盘 / 以太网
         private readonly MiniChart _memChart = new MiniChart();
-        private readonly MiniChart _diskChart = new MiniChart();
-        private readonly MiniChart _netChart = new MiniChart();
+        private readonly Border _memUsedBar = new Border();
+        private readonly Border _memAvailBar = new Border();
+        private Grid _memBar;
         private readonly double[] _memBuf = new double[Samples];
+        private readonly TextBlock _memInfo = new TextBlock();
+
+        private readonly MiniChart _diskActChart = new MiniChart();
+        private readonly MiniChart _diskRateChart = new MiniChart();
+        private readonly double[] _diskActBuf = new double[Samples];
         private readonly double[] _diskN = new double[Samples];
         private readonly double[] _diskW = new double[Samples];
+        private readonly TextBlock _diskInfo = new TextBlock();
+
+        private readonly MiniChart _netChart = new MiniChart();
         private readonly double[] _netD = new double[Samples];
         private readonly double[] _netU = new double[Samples];
-        private readonly TextBlock _memInfo = new TextBlock();
-        private readonly TextBlock _diskInfo = new TextBlock();
         private readonly TextBlock _netInfo = new TextBlock();
 
-        // GPU 0 / GPU 1
-        private sealed class GpuPage
-        {
-            public string Luid;
-            public MiniChart Adapter;
-            public double[] AdapterBuf;
-            public Dictionary<string, MiniChart> EngineCharts = new Dictionary<string, MiniChart>();
-            public Dictionary<string, double[]> EngineBufs = new Dictionary<string, double[]>();
-            public TextBlock Info;
-        }
+        private readonly MiniChart _gpuChart = new MiniChart();
+        private readonly double[] _gpuBuf = new double[Samples];
+        private readonly Dictionary<string, MiniChart> _engineCharts = new Dictionary<string, MiniChart>();
+        private readonly Dictionary<string, double[]> _engineBufs = new Dictionary<string, double[]>();
+        private readonly TextBlock _gpuInfo = new TextBlock();
 
-        private readonly GpuPage[] _gpuPages = new GpuPage[2];
-
-        private readonly TextBlock _npuInfo = new TextBlock();
+        private readonly string _diskLabel;
+        private readonly string _netName;
+        private readonly long _netSpeed;
+        private readonly string _netIp;
 
         public static void Toggle()
         {
@@ -93,10 +96,12 @@ namespace DesktopDock.Views
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            Width = 900;
-            Height = 620;
+            Width = 780;
+            Height = 440;
             Left = Math.Max(20, (SystemParameters.WorkArea.Width - Width) / 2);
             Top = 96;
+
+            (_diskLabel, _netName, _netSpeed, _netIp) = ProbeDevices();
 
             var border = new Border
             {
@@ -114,13 +119,12 @@ namespace DesktopDock.Views
                 RenderTransform = _slide
             };
 
-            var root = new Grid { Margin = new Thickness(18, 12, 18, 12) };
+            var root = new Grid { Margin = new Thickness(16, 10, 16, 10) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            // 标题
-            var head = new Grid { Margin = new Thickness(0, 0, 0, 10), Background = Brushes.Transparent };
+            var head = new Grid { Margin = new Thickness(0, 0, 0, 8), Background = Brushes.Transparent };
             head.MouseLeftButtonDown += (s, e) =>
             {
                 if (e.ChangedButton == MouseButton.Left) { try { DragMove(); } catch { } }
@@ -131,15 +135,15 @@ namespace DesktopDock.Views
             {
                 Text = "硬件详情  HARDWARE",
                 FontFamily = new FontFamily("Noto Serif SC"),
-                FontSize = 12,
+                FontSize = 11.5,
                 Foreground = Solid("#1A1C18"),
                 VerticalAlignment = VerticalAlignment.Center
             });
             var close = new Button
             {
                 Content = "×",
-                Width = 24,
-                Height = 24,
+                Width = 22,
+                Height = 22,
                 FontSize = 12,
                 Cursor = Cursors.Hand,
                 Focusable = false,
@@ -152,18 +156,17 @@ namespace DesktopDock.Views
             head.Children.Add(close);
             root.Children.Add(head);
 
-            // 左侧设备栏 + 右侧内容
             var body = new Grid();
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(216) });
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
             body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var side = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
+            var side = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
             for (int i = 0; i < ItemTitles.Length; i++)
             {
                 int index = i;
                 var btn = new Button
                 {
-                    Height = 54,
+                    Height = 50,
                     Margin = new Thickness(0, 0, 0, 2),
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
                     Cursor = Cursors.Hand,
@@ -173,19 +176,19 @@ namespace DesktopDock.Views
                 };
                 btn.Template = SideItemTemplate();
 
-                var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 6, 0) };
+                var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(9, 0, 6, 0) };
                 stack.Children.Add(new TextBlock
                 {
                     Text = ItemTitles[i],
                     FontFamily = new FontFamily("Noto Serif SC"),
-                    FontSize = 11,
+                    FontSize = 10.5,
                     Foreground = Solid("#1A1C18")
                 });
                 var sub = new TextBlock
                 {
                     Text = "--",
                     FontFamily = new FontFamily("Cascadia Mono"),
-                    FontSize = 8,
+                    FontSize = 7.5,
                     Foreground = Solid("#8A8C80"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     Margin = new Thickness(0, 2, 0, 0)
@@ -212,9 +215,9 @@ namespace DesktopDock.Views
             {
                 Text = "1 秒刷新 · 60 秒窗口 · 点品牌方块 / ESC / × 关闭",
                 FontFamily = new FontFamily("Inter"),
-                FontSize = 7.5,
+                FontSize = 7,
                 Foreground = Solid("#A6A89C"),
-                Margin = new Thickness(0, 8, 0, 0)
+                Margin = new Thickness(0, 6, 0, 0)
             };
             Grid.SetRow(hint, 2);
             root.Children.Add(hint);
@@ -233,6 +236,42 @@ namespace DesktopDock.Views
             SelectItem(0);
         }
 
+        private static (string disk, string net, long speed, string ip) ProbeDevices()
+        {
+            string disk = "C:";
+            try
+            {
+                var di = new DriveInfo("C:");
+                disk = "C:  " + (di.TotalSize / 1073741824.0).ToString("0") + " GB  可用 "
+                       + (di.AvailableFreeSpace / 1073741824.0).ToString("0") + " GB";
+            }
+            catch { }
+
+            string net = "—";
+            long speed = 0;
+            string ip = "";
+            try
+            {
+                NetworkInterface nic = NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(n => n.OperationalStatus == OperationalStatus.Up &&
+                                n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                    .OrderByDescending(n => n.Speed)
+                    .FirstOrDefault();
+
+                if (nic != null)
+                {
+                    net = nic.Name;
+                    speed = nic.Speed;
+                    UnicastIPAddressInformation v4 = nic.GetIPProperties().UnicastAddresses
+                        .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork);
+                    if (v4 != null) ip = v4.Address.ToString();
+                }
+            }
+            catch { }
+
+            return (disk, net, speed, ip);
+        }
+
         private static ControlTemplate SideItemTemplate()
         {
             var template = new ControlTemplate(typeof(Button));
@@ -249,27 +288,24 @@ namespace DesktopDock.Views
             return template;
         }
 
+        private static TextBlock InfoBlock()
+        {
+            return new TextBlock
+            {
+                FontFamily = new FontFamily("Cascadia Mono"),
+                FontSize = 9,
+                Foreground = Solid("#6C6F64"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(2, 8, 0, 0),
+                LineHeight = 16
+            };
+        }
+
         private Grid BuildPage(int index)
         {
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            TextBlock info = index switch
-            {
-                0 => _cpuInfo,
-                1 => _memInfo,
-                2 => _diskInfo,
-                3 => _netInfo,
-                4 => _npuInfo,
-                _ => new TextBlock()
-            };
-            info.FontFamily = new FontFamily("Cascadia Mono");
-            info.FontSize = 9.5;
-            info.Foreground = Solid("#6C6F64");
-            info.TextWrapping = TextWrapping.Wrap;
-            info.Margin = new Thickness(2, 10, 0, 0);
-            info.Text = "";
 
             if (index == 0)
             {
@@ -283,130 +319,152 @@ namespace DesktopDock.Views
                 for (int i = 0; i < count; i++)
                 {
                     _coreBufs[i] = new double[Samples];
-                    var chart = new MiniChart { Margin = new Thickness(2), Data = _coreBufs[i] };
+                    var chart = new MiniChart { Margin = new Thickness(1.5), Data = _coreBufs[i] };
                     _coreCharts[i] = chart;
                     chartGrid.Children.Add(chart);
                 }
                 grid.Children.Add(chartGrid);
 
-                var summary = new StackPanel { Orientation = Orientation.Horizontal };
-                summary.Children.Add(StatBlock("利用率", _cpuNow));
-                summary.Children.Add(StatBlock("", info));
-                Grid.SetRow(summary, 1);
-                grid.Children.Add(summary);
-            }
-            else if (index >= 1 && index <= 3)
-            {
-                MiniChart chart = index == 1 ? _memChart : index == 2 ? _diskChart : _netChart;
-                chart.Margin = new Thickness(2);
-                if (index != 1) chart.Line2Brush = Solid("#B08A5A");
-                chart.Max = 100;
-                grid.Children.Add(chart);
+                _cpuNow.FontFamily = new FontFamily("Cascadia Mono");
+                _cpuNow.FontSize = 14;
+                _cpuNow.Foreground = Solid("#1A1C18");
+                _cpuInfo.Text = "";
 
-                Grid.SetRow(info, 1);
-                grid.Children.Add(info);
+                var detail = new Grid();
+                detail.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                detail.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                detail.Children.Add(new StackPanel
+                {
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = "利用率",
+                            FontFamily = new FontFamily("Inter"),
+                            FontSize = 7,
+                            Foreground = Solid("#8A8C80")
+                        },
+                        _cpuNow
+                    },
+                    Margin = new Thickness(2, 8, 18, 0)
+                });
+
+                _cpuInfo.FontFamily = new FontFamily("Cascadia Mono");
+                _cpuInfo.FontSize = 9;
+                _cpuInfo.Foreground = Solid("#6C6F64");
+                _cpuInfo.Margin = new Thickness(0, 8, 0, 0);
+                _cpuInfo.LineHeight = 15;
+                Grid.SetColumn(_cpuInfo, 1);
+                detail.Children.Add(_cpuInfo);
+
+                Grid.SetRow(detail, 1);
+                grid.Children.Add(detail);
             }
-            else if (index == 4)
+            else if (index == 1)
             {
-                var panel = new StackPanel { Margin = new Thickness(4, 10, 0, 0) };
-                panel.Children.Add(new TextBlock
+                var stack = new StackPanel();
+                _memChart.Margin = new Thickness(2);
+                _memChart.Max = 100;
+                _memChart.Height = 140;
+                stack.Children.Add(_memChart);
+
+                var bar = new Border
                 {
-                    Text = "NPU",
-                    FontFamily = new FontFamily("Noto Serif SC"),
-                    FontSize = 15,
-                    Foreground = Solid("#1A1C18"),
-                    Margin = new Thickness(0, 0, 0, 10)
-                });
-                panel.Children.Add(new TextBlock
-                {
-                    Text = "Windows 没有把 NPU 利用率暴露成 PDH 计数器；任务管理器读的是 Intel 驱动的私有接口。"
-                           + "这里不画曲线，也不填假数据。",
-                    FontFamily = new FontFamily("Inter"),
-                    FontSize = 10,
-                    Foreground = Solid("#6C6F64"),
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxWidth = 520
-                });
-                grid.Children.Add(panel);
+                    Height = 16,
+                    Margin = new Thickness(2, 8, 2, 0),
+                    Background = Solid("#EDEAE0"),
+                    BorderBrush = Solid("#DAD6C9"),
+                    BorderThickness = new Thickness(1)
+                };
+                var barGrid = new Grid();
+                barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                _memUsedBar.Background = Solid("#9CBBD6");
+                _memUsedBar.HorizontalAlignment = HorizontalAlignment.Stretch;
+                _memAvailBar.Background = Solid("#C9D8E4");
+                _memAvailBar.HorizontalAlignment = HorizontalAlignment.Stretch;
+                Grid.SetColumn(_memAvailBar, 1);
+                barGrid.Children.Add(_memUsedBar);
+                barGrid.Children.Add(_memAvailBar);
+                _memBar = barGrid;
+                bar.Child = barGrid;
+                stack.Children.Add(bar);
+
+                _memInfo.Text = "";
+                stack.Children.Add(_memInfo);
+                grid.Children.Add(stack);
+            }
+            else if (index == 2)
+            {
+                var stack = new StackPanel();
+                stack.Children.Add(Caption("活动时间"));
+                _diskActChart.Margin = new Thickness(2, 2, 2, 0);
+                _diskActChart.Max = 100;
+                _diskActChart.Height = 100;
+                stack.Children.Add(_diskActChart);
+
+                stack.Children.Add(Caption("磁盘传输速率"));
+                _diskRateChart.Margin = new Thickness(2, 2, 2, 0);
+                _diskRateChart.Height = 80;
+                _diskRateChart.Line2Brush = Solid("#B08A5A");
+                stack.Children.Add(_diskRateChart);
+
+                _diskInfo.Text = "";
+                stack.Children.Add(_diskInfo);
+                grid.Children.Add(stack);
+            }
+            else if (index == 3)
+            {
+                var stack = new StackPanel();
+                _netChart.Margin = new Thickness(2);
+                _netChart.Height = 180;
+                _netChart.Line2Brush = Solid("#B08A5A");
+                stack.Children.Add(_netChart);
+
+                _netInfo.Text = "";
+                stack.Children.Add(_netInfo);
+                grid.Children.Add(stack);
             }
             else
             {
-                // GPU 页：总占用 + 四个引擎
-                var outer = new Grid();
-                outer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
-                outer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-                var top = new StackPanel();
-                top.Children.Add(new TextBlock
-                {
-                    Text = "总占用",
-                    FontFamily = new FontFamily("Inter"),
-                    FontSize = 8,
-                    Foreground = Solid("#8A8C80"),
-                    Margin = new Thickness(2, 0, 0, 2)
-                });
-                var adapterChart = new MiniChart { Margin = new Thickness(2), Max = 100, Height = 88, Data = new double[Samples] };
-                top.Children.Add(adapterChart);
-                outer.Children.Add(top);
+                var stack = new StackPanel();
+                stack.Children.Add(Caption("总占用"));
+                _gpuChart.Margin = new Thickness(2, 2, 2, 0);
+                _gpuChart.Max = 100;
+                _gpuChart.Height = 70;
+                stack.Children.Add(_gpuChart);
 
                 var engineGrid = new UniformGrid { Columns = 2, Rows = 2, Margin = new Thickness(0, 6, 0, 0) };
-                var page = new GpuPage
-                {
-                    Luid = "",
-                    Adapter = adapterChart,
-                    AdapterBuf = new double[Samples],
-                    Info = info
-                };
-
                 foreach (string eng in EngineNames)
                 {
-                    var cell = new StackPanel { Margin = new Thickness(2) };
-                    cell.Children.Add(new TextBlock
-                    {
-                        Text = eng,
-                        FontFamily = new FontFamily("Inter"),
-                        FontSize = 8,
-                        Foreground = Solid("#8A8C80"),
-                        Margin = new Thickness(2, 0, 0, 2)
-                    });
-                    var ec = new MiniChart { Max = 100, Height = 96, Data = new double[Samples] };
+                    var cell = new StackPanel { Margin = new Thickness(1.5) };
+                    cell.Children.Add(Caption(eng));
+                    var ec = new MiniChart { Max = 100, Height = 58 };
                     cell.Children.Add(ec);
-                    page.EngineCharts[eng] = ec;
-                    page.EngineBufs[eng] = new double[Samples];
+                    _engineCharts[eng] = ec;
+                    _engineBufs[eng] = new double[Samples];
                     engineGrid.Children.Add(cell);
                 }
+                stack.Children.Add(engineGrid);
 
-                Grid.SetRow(engineGrid, 1);
-                outer.Children.Add(engineGrid);
-                grid.Children.Add(outer);
-
-                Grid.SetRow(info, 1);
-                grid.Children.Add(info);
-
-                _gpuPages[index - 5] = page;
+                _gpuInfo.Text = "";
+                stack.Children.Add(_gpuInfo);
+                grid.Children.Add(stack);
             }
 
             return grid;
         }
 
-        private static FrameworkElement StatBlock(string label, TextBlock value)
+        private static TextBlock Caption(string text)
         {
-            var sp = new StackPanel { Margin = new Thickness(0, 0, 26, 0) };
-            if (!string.IsNullOrEmpty(label))
+            return new TextBlock
             {
-                sp.Children.Add(new TextBlock
-                {
-                    Text = label,
-                    FontFamily = new FontFamily("Inter"),
-                    FontSize = 7.5,
-                    Foreground = Solid("#8A8C80")
-                });
-            }
-            value.FontFamily = new FontFamily("Cascadia Mono");
-            value.FontSize = 13;
-            value.Foreground = Solid("#1A1C18");
-            sp.Children.Add(value);
-            return sp;
+                Text = text,
+                FontFamily = new FontFamily("Inter"),
+                FontSize = 7.5,
+                Foreground = Solid("#8A8C80"),
+                Margin = new Thickness(2, 0, 0, 2)
+            };
         }
 
         private void SelectItem(int index)
@@ -435,26 +493,40 @@ namespace DesktopDock.Views
                 }
             }
 
-            _cpuNow.Text = ((int)Math.Round(SystemMonitor.CpuPercent)).ToString("00") + "%  ";
-            _cpuInfo.Text = Math.Round(SystemMonitor.CpuMhz).ToString("0") + "MHz  ·  基准 "
-                            + SystemMonitor.CpuBaseMhz + "MHz  ·  " + Environment.ProcessorCount
-                            + " 逻辑处理器  ·  运行 "
+            _cpuNow.Text = ((int)Math.Round(SystemMonitor.CpuPercent)).ToString("00") + "%";
+            _cpuInfo.Text = "速度 " + Math.Round(SystemMonitor.CpuMhz) + "MHz    基准 " + SystemMonitor.CpuBaseMhz
+                            + "MHz\n逻辑处理器 " + Environment.ProcessorCount + "    运行 "
                             + TimeSpan.FromMilliseconds(Environment.TickCount64).ToString(@"hh\:mm\:ss");
 
             Push(_memBuf, SystemMonitor.RamPercent);
             _memChart.Data = _memBuf;
             _memChart.InvalidateVisual();
-            _memInfo.Text = SystemMonitor.RamUsedGb.ToString("0.0") + " / " + SystemMonitor.RamTotalGb.ToString("0.0")
-                            + " GB    " + ((int)Math.Round(SystemMonitor.RamPercent)) + "%";
+            _memUsedBar.Width = double.NaN;
+            if (_memBar != null && _memBar.ColumnDefinitions.Count == 2)
+            {
+                double pct = Math.Max(0.1, Math.Min(99.9, SystemMonitor.RamPercent));
+                _memBar.ColumnDefinitions[0].Width = new GridLength(pct, GridUnitType.Star);
+                _memBar.ColumnDefinitions[1].Width = new GridLength(100 - pct, GridUnitType.Star);
+            }
+            _memInfo.Text = "使用中 " + SystemMonitor.RamUsedGb.ToString("0.0") + " GB    可用 "
+                            + SystemMonitor.RamAvailGb.ToString("0.0") + " GB\n已提交 "
+                            + SystemMonitor.RamCommittedGb.ToString("0.0") + " GB    使用率 "
+                            + ((int)Math.Round(SystemMonitor.RamPercent)) + "%";
+
+            Push(_diskActBuf, SystemMonitor.DiskPercent);
+            _diskActChart.Data = _diskActBuf;
+            _diskActChart.InvalidateVisual();
 
             Push(_diskN, SystemMonitor.DiskReadBps);
             Push(_diskW, SystemMonitor.DiskWriteBps);
-            _diskChart.Data = _diskN;
-            _diskChart.Data2 = _diskW;
-            _diskChart.Max = NiceMax(_diskN, _diskW, 1024 * 1024);
-            _diskChart.InvalidateVisual();
-            _diskInfo.Text = "↓ 读 " + Fmt(SystemMonitor.DiskReadBps) + "   ↑ 写 " + Fmt(SystemMonitor.DiskWriteBps)
-                             + "   活动 " + ((int)Math.Round(SystemMonitor.DiskPercent)) + "%";
+            _diskRateChart.Data = _diskN;
+            _diskRateChart.Data2 = _diskW;
+            _diskRateChart.Max = NiceMax(_diskN, _diskW, 1024 * 1024);
+            _diskRateChart.InvalidateVisual();
+
+            _diskInfo.Text = _diskLabel + "\n读取 " + Fmt(SystemMonitor.DiskReadBps) + "    写入 "
+                             + Fmt(SystemMonitor.DiskWriteBps) + "    活动 "
+                             + ((int)Math.Round(SystemMonitor.DiskPercent)) + "%";
 
             Push(_netD, SystemMonitor.NetDownBps);
             Push(_netU, SystemMonitor.NetUpBps);
@@ -462,55 +534,40 @@ namespace DesktopDock.Views
             _netChart.Data2 = _netU;
             _netChart.Max = NiceMax(_netD, _netU, 1024 * 1024);
             _netChart.InvalidateVisual();
-            _netInfo.Text = "下载 " + Fmt(SystemMonitor.NetDownBps) + "   上传 " + Fmt(SystemMonitor.NetUpBps);
+            _netInfo.Text = _netName + (_netSpeed > 0 ? "    " + (_netSpeed / 1_000_000) + " Mbps" : "")
+                             + (_netIp.Length > 0 ? "    " + _netIp : "")
+                             + "\n下载 " + Fmt(SystemMonitor.NetDownBps) + "    上传 " + Fmt(SystemMonitor.NetUpBps);
 
-            for (int i = 0; i < 2; i++)
+            Push(_gpuBuf, SystemMonitor.Gpu0Percent);
+            _gpuChart.Data = _gpuBuf;
+            _gpuChart.InvalidateVisual();
+
+            foreach (var kv in _engineCharts)
             {
-                GpuPage page = _gpuPages[i];
-                if (page == null) continue;
-
-                page.Luid = i == 0 ? SystemMonitor.Gpu0Luid : SystemMonitor.Gpu1Luid;
-                double pct = i == 0 ? SystemMonitor.Gpu0Percent : SystemMonitor.Gpu1Percent;
-                Push(page.AdapterBuf, pct);
-                page.Adapter.Data = page.AdapterBuf;
-                page.Adapter.InvalidateVisual();
-
-                foreach (var kv in page.EngineCharts)
-                {
-                    Push(page.EngineBufs[kv.Key], SystemMonitor.EnginePercent(page.Luid, kv.Key));
-                    kv.Value.InvalidateVisual();
-                }
-
-                GpuSensors.AdapterInfo adapter = GpuSensors.Adapters
-                    .FirstOrDefault(a => (i == 0) == a.Discrete);
-
-                page.Info.Text = (adapter?.Name ?? "GPU " + i) + "   利用率 " + ((int)Math.Round(pct)) + "%"
-                                 + "   温度 " + (adapter != null && adapter.TempC > 0 ? Math.Round(adapter.TempC) + "°" : "—")
-                                 + "   频率 " + (adapter != null && adapter.CoreMhz > 0
-                                     ? Math.Round(adapter.CoreMhz) + "MHz"
-                                     : "—");
+                Push(_engineBufs[kv.Key], SystemMonitor.EnginePercent(SystemMonitor.Gpu0Luid, kv.Key));
+                kv.Value.Data = _engineBufs[kv.Key];
+                kv.Value.InvalidateVisual();
             }
 
-            // 侧栏副行
-            _sideSubs[0].Text = ((int)Math.Round(SystemMonitor.CpuPercent)) + "%  "
-                                + Math.Round(SystemMonitor.CpuMhz) + "MHz";
-            _sideSubs[1].Text = SystemMonitor.RamUsedGb.ToString("0.0") + "/"
-                                + SystemMonitor.RamTotalGb.ToString("0.0") + "G  "
-                                + ((int)Math.Round(SystemMonitor.RamPercent)) + "%";
+            GpuSensors.AdapterInfo gpu = GpuSensors.Adapters.FirstOrDefault(a => a.Discrete);
+            _gpuInfo.Text = (gpu?.Name ?? "GPU") + "    利用率 " + ((int)Math.Round(SystemMonitor.Gpu0Percent)) + "%"
+                            + "    温度 " + (gpu != null && gpu.TempC > 0 ? Math.Round(gpu.TempC) + "°" : "—")
+                            + "    频率 " + (gpu != null && gpu.CoreMhz > 0 ? Math.Round(gpu.CoreMhz) + "MHz" : "—")
+                            + "\n专用显存 " + (SystemMonitor.VramUsedMb / 1024).ToString("0.0") + " / "
+                            + (SystemMonitor.VramTotalMb / 1024).ToString("0.0") + " GB";
+
+            _sideSubs[0].Text = ((int)Math.Round(SystemMonitor.CpuPercent)) + "%  " + Math.Round(SystemMonitor.CpuMhz) + "MHz";
+            _sideSubs[1].Text = SystemMonitor.RamUsedGb.ToString("0.0") + "/" + SystemMonitor.RamTotalGb.ToString("0.0")
+                                + "G  " + ((int)Math.Round(SystemMonitor.RamPercent)) + "%";
             _sideSubs[2].Text = ((int)Math.Round(SystemMonitor.DiskPercent)) + "%";
             _sideSubs[3].Text = "↓" + Fmt(SystemMonitor.NetDownBps) + " ↑" + Fmt(SystemMonitor.NetUpBps);
-            _sideSubs[4].Text = "无公开计数器";
-
-            GpuSensors.AdapterInfo dis = GpuSensors.Adapters.FirstOrDefault(a => a.Discrete);
-            GpuSensors.AdapterInfo ig = GpuSensors.Adapters.FirstOrDefault(a => !a.Discrete);
-            _sideSubs[5].Text = dis != null ? Trim(dis.Name) : "—";
-            _sideSubs[6].Text = ig != null ? Trim(ig.Name) : "—";
+            _sideSubs[4].Text = (gpu != null ? Trim(gpu.Name) : "—");
         }
 
         private static string Trim(string name)
         {
             if (string.IsNullOrEmpty(name)) return "—";
-            return name.Length > 26 ? name.Substring(0, 26) + "…" : name;
+            return name.Length > 24 ? name.Substring(0, 24) + "…" : name;
         }
 
         private static void Push(double[] buf, double v)
@@ -530,9 +587,9 @@ namespace DesktopDock.Views
         private static string Fmt(double bps)
         {
             double v = Math.Max(0, bps);
-            if (v >= 1048576) return (v / 1048576).ToString("0.0") + "M/s";
-            if (v >= 1024) return (v / 1024).ToString("0") + "K/s";
-            return v.ToString("0") + "B/s";
+            if (v >= 1048576) return (v / 1048576).ToString("0.0") + " M/s";
+            if (v >= 1024) return (v / 1024).ToString("0") + " K/s";
+            return v.ToString("0") + " B/s";
         }
 
         private void AnimateIn()
