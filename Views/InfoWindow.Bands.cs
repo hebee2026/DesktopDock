@@ -682,7 +682,7 @@ namespace DesktopDock.Views
                 FontFamily = MonoFont,
                 FontSize = 8.5 * s,
                 Foreground = InkBrush,
-                Width = 104 * s,
+                Width = 72 * s,
                 TextAlignment = TextAlignment.Left,
                 Margin = new Thickness(2 * s, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center
@@ -779,7 +779,8 @@ namespace DesktopDock.Views
                 FontFamily = NumFont,
                 FontSize = 23 * s,
                 Foreground = InkBrush,
-                VerticalAlignment = VerticalAlignment.Bottom
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, -2 * s, 0, 0)
             };
             Typography.SetNumeralAlignment(value, FontNumeralAlignment.Tabular);
 
@@ -883,7 +884,7 @@ namespace DesktopDock.Views
                                   ? Math.Round(GpuSensors.TempC).ToString("0", CultureInfo.InvariantCulture) + "°"
                                   : "—°")
                               + (GpuSensors.CoreMhz > 0
-                                  ? " · " + (GpuSensors.CoreMhz / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + "G"
+                                  ? " · " + Math.Round(GpuSensors.CoreMhz).ToString("0", CultureInfo.InvariantCulture) + "MHz"
                                   : "");
                         break;
 

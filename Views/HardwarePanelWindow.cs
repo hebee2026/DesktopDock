@@ -84,8 +84,11 @@ namespace DesktopDock.Views
         private readonly double[] _gpuBuf = new double[Samples];
         private readonly Dictionary<string, MiniChart> _engineCharts = new Dictionary<string, MiniChart>();
         private readonly Dictionary<string, double[]> _engineBufs = new Dictionary<string, double[]>();
+        private readonly Dictionary<string, TextBlock> _engineValues = new Dictionary<string, TextBlock>();
         private readonly MiniChart _vramChart = new MiniChart();
         private readonly MiniChart _sharedChart = new MiniChart();
+        private readonly TextBlock _vramValueText = new TextBlock();
+        private readonly TextBlock _sharedValueText = new TextBlock();
         private readonly double[] _vramBuf = new double[Samples];
         private readonly double[] _sharedBuf = new double[Samples];
         private readonly TextBlock _gpuTemp = new TextBlock();
@@ -124,8 +127,8 @@ namespace DesktopDock.Views
             Topmost = true;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            Width = 800;
-            Height = 440;
+            Width = 860;
+            Height = 540;
             Left = Math.Max(20, (SystemParameters.WorkArea.Width - Width) / 2);
             Top = 96;
 
@@ -163,7 +166,7 @@ namespace DesktopDock.Views
             {
                 Text = "硬件详情  HARDWARE",
                 FontFamily = new FontFamily("Noto Serif SC"),
-                FontSize = 11.5,
+                FontSize = 13,
                 Foreground = Solid("#1A1C18"),
                 VerticalAlignment = VerticalAlignment.Center
             });
@@ -383,6 +386,21 @@ namespace DesktopDock.Views
             return value;
         }
 
+        private static Grid CaptionHeader(string caption, TextBlock value)
+        {
+            var grid = new Grid { Margin = new Thickness(2, 0, 2, 2) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(SmallCaption(caption));
+            value.FontFamily = new FontFamily("Cascadia Mono");
+            value.FontSize = 8;
+            value.Foreground = Solid("#3D5A46");
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(value);
+            return grid;
+        }
+
         private Grid BuildPage(int index)
         {
             var grid = new Grid();
@@ -434,7 +452,7 @@ namespace DesktopDock.Views
             else if (index == 1)
             {
                 var stack = new StackPanel();
-                _memChart.Height = 130;
+                _memChart.Height = 150;
                 _memChart.Max = 100;
                 stack.Children.Add(_memChart);
 
@@ -499,7 +517,7 @@ namespace DesktopDock.Views
             else
             {
                 var stack = new StackPanel();
-                _gpuChart.Height = 56;
+                _gpuChart.Height = 76;
                 _gpuChart.Max = 100;
                 stack.Children.Add(_gpuChart);
 
@@ -507,8 +525,10 @@ namespace DesktopDock.Views
                 foreach (string eng in EngineNames)
                 {
                     var cell = new StackPanel { Margin = new Thickness(1.5) };
-                    cell.Children.Add(SmallCaption(eng));
-                    var ec = new MiniChart { Max = 100, Height = 46 };
+                    var engValue = new TextBlock();
+                    cell.Children.Add(CaptionHeader(eng, engValue));
+                    _engineValues[eng] = engValue;
+                    var ec = new MiniChart { Max = 100, Height = 66 };
                     cell.Children.Add(ec);
                     _engineCharts[eng] = ec;
                     _engineBufs[eng] = new double[Samples];
@@ -518,14 +538,14 @@ namespace DesktopDock.Views
 
                 var vramGrid = new UniformGrid { Columns = 2, Rows = 1, Margin = new Thickness(0, 4, 0, 0) };
                 var vramCell = new StackPanel { Margin = new Thickness(1.5) };
-                vramCell.Children.Add(SmallCaption("专用显存"));
-                _vramChart.Height = 34;
+                vramCell.Children.Add(CaptionHeader("专用显存", _vramValueText));
+                _vramChart.Height = 42;
                 vramCell.Children.Add(_vramChart);
                 vramGrid.Children.Add(vramCell);
 
                 var sharedCell = new StackPanel { Margin = new Thickness(1.5) };
-                sharedCell.Children.Add(SmallCaption("共享显存"));
-                _sharedChart.Height = 34;
+                sharedCell.Children.Add(CaptionHeader("共享显存", _sharedValueText));
+                _sharedChart.Height = 42;
                 sharedCell.Children.Add(_sharedChart);
                 vramGrid.Children.Add(sharedCell);
                 stack.Children.Add(vramGrid);
@@ -683,8 +703,10 @@ namespace DesktopDock.Views
 
             foreach (var kv in _engineCharts)
             {
-                Push(_engineBufs[kv.Key], SystemMonitor.EnginePercent(SystemMonitor.Gpu0Luid, kv.Key));
+                double ev = SystemMonitor.EnginePercent(SystemMonitor.Gpu0Luid, kv.Key);
+                Push(_engineBufs[kv.Key], ev);
                 kv.Value.Data = _engineBufs[kv.Key];
+                if (_engineValues.TryGetValue(kv.Key, out TextBlock evText)) evText.Text = ((int)Math.Round(ev)) + "%";
                 kv.Value.InvalidateVisual();
             }
 
@@ -700,6 +722,8 @@ namespace DesktopDock.Views
             _sharedChart.Data = _sharedBuf;
             _sharedChart.Max = sharedTotal;
             _sharedChart.InvalidateVisual();
+            _vramValueText.Text = (SystemMonitor.VramUsedMb / 1024).ToString("0.0") + "G / " + (vramTotal / 1024).ToString("0.0") + "G";
+            _sharedValueText.Text = (SystemMonitor.SharedVramUsedMb / 1024).ToString("0.0") + "G / " + (sharedTotal / 1024).ToString("0.0") + "G";
 
             GpuSensors.AdapterInfo gpu = GpuSensors.Adapters.FirstOrDefault(a => a.Discrete);
             _bigValues[4].Text = ((int)Math.Round(SystemMonitor.Gpu0Percent)).ToString("00") + "%";
