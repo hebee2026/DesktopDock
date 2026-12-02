@@ -81,6 +81,8 @@ namespace DesktopDock.Views
         // 文件中转站（隔离带里的常驻版）
         private readonly List<string> _transitFiles = new List<string>();
         private Border _transitDrop;
+        private TextBlock _transitMode;
+        private bool _transitMoveMode;
         private StackPanel _transitList;
         private TextBlock _transitHint;
         private StackPanel _transitHintBox;
@@ -419,6 +421,27 @@ namespace DesktopDock.Views
                 Visibility = Visibility.Collapsed
             };
             _transitClear.MouseLeftButtonUp += (a, b) => { _transitFiles.Clear(); RefreshTransit(); };
+
+            // 拖出模式：移动 / 复制
+            _transitMode = new TextBlock
+            {
+                Text = _transitMoveMode ? "移动" : "复制",
+                FontFamily = SerifFont,
+                FontSize = 8.5 * s,
+                Foreground = InkBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(0, 0, 12 * s, 0),
+                Padding = new Thickness(6 * s, 2 * s, 6 * s, 2 * s),
+                ToolTip = "拖出时的处理方式：复制 / 移动"
+            };
+            _transitMode.MouseLeftButtonUp += (a, b) =>
+            {
+                _transitMoveMode = !_transitMoveMode;
+                if (_transitMode != null) _transitMode.Text = _transitMoveMode ? "移动" : "复制";
+            };
+
+            right.Children.Add(_transitMode);
             right.Children.Add(_transitCount);
             right.Children.Add(_transitClear);
             Grid.SetColumn(right, 1);
@@ -546,8 +569,20 @@ namespace DesktopDock.Views
                     armed = false;
                     try
                     {
-                        DragDrop.DoDragDrop(row, new DataObject(DataFormats.FileDrop, new[] { full }),
-                            DragDropEffects.Copy | DragDropEffects.Move);
+                        var data = new DataObject(DataFormats.FileDrop, new[] { full });
+
+                        // Preferred DropEffect：让资源管理器默认按当前模式处理（1=复制，2=移动）
+                        data.SetData("Preferred DropEffect",
+                            new MemoryStream(BitConverter.GetBytes(_transitMoveMode ? 2 : 1)));
+
+                        DragDropEffects result = DragDrop.DoDragDrop(row, data,
+                            _transitMoveMode ? DragDropEffects.Move : DragDropEffects.Copy);
+
+                        if (_transitMoveMode && result == DragDropEffects.Move)
+                        {
+                            _transitFiles.Remove(full);
+                            RefreshTransit();
+                        }
                     }
                     catch { }
                 };
