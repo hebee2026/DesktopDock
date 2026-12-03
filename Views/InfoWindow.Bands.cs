@@ -1647,7 +1647,7 @@ namespace DesktopDock.Views
             if (_bandLyricHint != null)
             {
                 _bandLyricHint.FontSize = 8 * s;
-                _bandLyricHint.Text = TrackText("NO LYRICS") + "  暂无歌词";
+                _bandLyricHint.Text = _playing ? "此歌曲为纯音乐" : TrackText("NO LYRICS") + "  暂无歌词";
             }
 
             // 时钟

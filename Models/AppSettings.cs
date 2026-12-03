@@ -291,7 +291,7 @@ namespace DesktopDock.Models
         /// <summary>节奏条开关</summary>
         public bool HudShowBeat { get => _hudShowBeat; set => Set(ref _hudShowBeat, value); }
         private double _hudBeatOffsetX = 0, _hudBeatOffsetY = 0;
-        private double _hudBeatBars = 32;
+        private double _hudBeatBars = 64;
         private double _hudTiltPerf = 0, _hudTiltMusic = 0, _hudTiltLyric = 0, _hudTiltBeat = 0;
 
         public double HudBeatOffsetX { get => _hudBeatOffsetX; set => Set(ref _hudBeatOffsetX, Math.Max(-2000, Math.Min(2000, value))); }

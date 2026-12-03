@@ -15,7 +15,7 @@ namespace DesktopDock.Services
     /// </summary>
     public sealed class AudioSpectrum : IDisposable
     {
-        public const int BandCount = 32;
+        public const int BandCount = 128;
 
         /// <summary>0~1 的 32 段能量，按频率从低到高</summary>
         public float[] Bands { get; } = new float[BandCount];

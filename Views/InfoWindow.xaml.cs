@@ -897,7 +897,7 @@ namespace DesktopDock.Views
             new System.Collections.Generic.List<(double, string)>();
         private string _lyricTitle = "";
 
-        private void BuildBeatBars(int count = 32)
+        private void BuildBeatBars(int count = 64)
         {
             // 重建前必须清空：否则每拖一次滑杆就多堆一整套柱子（"调不回去"就是这个原因）
             BeatBlock.Children.Clear();
@@ -1241,9 +1241,22 @@ namespace DesktopDock.Views
         /// <summary>节奏条：按播放位置推一个律动（不是 FFT，只求跟得上拍子）</summary>
         private void TickBeat()
         {
-            bool show = _playing && _beatBars.Count > 0 && MusicBlock.Visibility == Visibility.Visible;
-            BeatBlock.Visibility = show ? Visibility.Visible : Visibility.Hidden;   // Hidden 保留高度，避免播放开始时整块上移
-            if (!show) return;
+            bool canShow = _beatBars.Count > 0 && MusicBlock.Visibility == Visibility.Visible;
+            BeatBlock.Visibility = canShow ? Visibility.Visible : Visibility.Hidden;   // Hidden 保留高度，避免播放开始时整块上移
+            if (!canShow) return;
+
+            // 没在播放：留一条平整的底噪条，别让整个区域空着
+            if (!_playing)
+            {
+                double flat = Math.Max(2.5, BeatBlock.Height * 0.10);
+                foreach (Border bar in _beatBars)
+                {
+                    bar.BeginAnimation(FrameworkElement.HeightProperty, null);
+                    bar.Height = flat;
+                    bar.Opacity = 0.32;
+                }
+                return;
+            }
 
             _spectrum.Update();
 
@@ -1297,7 +1310,7 @@ namespace DesktopDock.Views
                 _beatBars[i].BeginAnimation(FrameworkElement.HeightProperty,
                     new System.Windows.Media.Animation.DoubleAnimation(
                         heights[i], TimeSpan.FromMilliseconds(live ? 55 : 90)));
-                _beatBars[i].Opacity = live ? 0.55 + _spectrum.Bands[Math.Min(31, i * 32 / Math.Max(1, n))] * 0.45 : 0.55;
+                _beatBars[i].Opacity = live ? 0.55 + _spectrum.Bands[Math.Min(AudioSpectrum.BandCount - 1, i * AudioSpectrum.BandCount / Math.Max(1, n))] * 0.45 : 0.55;
             }
         }
 
