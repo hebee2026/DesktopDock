@@ -1685,8 +1685,8 @@ namespace DesktopDock.Views
         /// <summary>隔离带配色：整条带的纸色 + 发丝线（壁纸明暗无关）</summary>
         private void ApplyBandPalette()
         {
-            TopBandBg.Background = PaperBrush;
-            BottomBandBg.Background = PaperBrush;
+            TopBandBg.Background = (Brush)FindResource("BandPaperGradient");
+            BottomBandBg.Background = (Brush)FindResource("BandPaperGradient");
             SetAllText(TopBand, InkBrush, DimBrush);
         }
 

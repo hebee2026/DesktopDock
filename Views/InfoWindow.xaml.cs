@@ -373,23 +373,25 @@ namespace DesktopDock.Views
             bool twoBand = _s.HudLayout == 1;
 
             // 隔离带跟着「整体大小」一起缩放（比旧版薄一截，留更多壁纸）
-            double topH = 70 * s;
-            double bottomH = 274 * s;   // 比之前高约 200px（物理像素），给歌词/频谱留空间
+            double topH = 78 * s;
+            double bottomH = 300 * s;   // 比之前高约 200px（物理像素），给歌词/频谱留空间
 
             TopBandBg.Height = topH;
+            TopBandGrid.Height = topH;
             TopBandLine.Margin = new Thickness(0, topH, 0, 0);
             TopBand.Height = topH;
             BottomBandBg.Height = bottomH;
+            BottomBandGrid.Height = bottomH;
             BottomBandLine.Margin = new Thickness(0, 0, 0, bottomH);
             BandGrid.Height = bottomH;
 
             if (twoBand)
             {
                 TopBand.Visibility = _s.InfoHudShowPerf ? Visibility.Visible : Visibility.Collapsed;
-                TopBandBg.Visibility = TopBandLine.Visibility = TopBand.Visibility;
+                TopBandBg.Visibility = TopBandLine.Visibility = TopBandGrid.Visibility = TopBand.Visibility;
 
                 bool bottomNeeded = _s.InfoHudShowMusic || _s.HudShowLyrics || _s.HudShowBeat;
-                BottomBandBg.Visibility = BottomBandLine.Visibility = bottomNeeded ? Visibility.Visible : Visibility.Collapsed;
+                BottomBandBg.Visibility = BottomBandLine.Visibility = BottomBandGrid.Visibility = bottomNeeded ? Visibility.Visible : Visibility.Collapsed;
                 BandGrid.Visibility = bottomNeeded ? Visibility.Visible : Visibility.Collapsed;
 
                 // 顶带是独立的一套指标格，老的三行性能块不再参与
@@ -414,8 +416,8 @@ namespace DesktopDock.Views
                 PerfBlock.Orientation = Orientation.Vertical;
 
                 TopBand.Visibility = Visibility.Collapsed;
-                TopBandBg.Visibility = TopBandLine.Visibility = Visibility.Collapsed;
-                BottomBandBg.Visibility = BottomBandLine.Visibility = Visibility.Collapsed;
+                TopBandBg.Visibility = TopBandLine.Visibility = TopBandGrid.Visibility = Visibility.Collapsed;
+                BottomBandBg.Visibility = BottomBandLine.Visibility = BottomBandGrid.Visibility = Visibility.Collapsed;
                 BandGrid.Visibility = Visibility.Collapsed;
                 Stack.Visibility = Visibility.Visible;
                 VolumeSlider.Visibility = Visibility.Visible;

@@ -10,6 +10,28 @@
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
 
     <Window.Resources>
+        <!-- 隔离带纸面：浅色纵向渐变 + 极淡网格 -->
+        <LinearGradientBrush x:Key="BandPaperGradient" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#FCFAF4" Offset="0" />
+            <GradientStop Color="#F0EDE3" Offset="1" />
+        </LinearGradientBrush>
+        <DrawingBrush x:Key="BandGridBrush" TileMode="Tile"
+                      Viewport="0,0,44,44" ViewportUnits="Absolute"
+                      Viewbox="0,0,44,44" ViewboxUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#081A1C18" Thickness="1" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <LineGeometry StartPoint="0,0" EndPoint="44,0" />
+                            <LineGeometry StartPoint="0,0" EndPoint="0,44" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
         <!-- 音量滑杆：细线 + 小圆点，和 HUD 的细条风格统一 -->
         <Style x:Key="HudVolume" TargetType="Slider">
             <Setter Property="Height" Value="16" />
@@ -189,10 +211,12 @@
     <Grid x:Name="RootGrid">
       <!-- ═══ 顶部隔离带（Atelier 版）═══
            版式：品牌 | 四格指标 | 右侧元信息。全部 1px 发丝线，纸色底。 -->
-      <Border x:Name="TopBandBg" VerticalAlignment="Top" Height="100" Background="#F2F0E9"
+      <Border x:Name="TopBandBg" VerticalAlignment="Top" Height="100" Background="{StaticResource BandPaperGradient}"
               Visibility="Collapsed" />
+      <Border x:Name="TopBandGrid" VerticalAlignment="Top" Height="100" IsHitTestVisible="False"
+              Background="{StaticResource BandGridBrush}" Visibility="Collapsed" />
       <Border x:Name="TopBandLine" VerticalAlignment="Top" Height="1" Margin="0,100,0,0"
-              Background="#331A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
+              Background="#2E1A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
 
       <Grid x:Name="TopBand" VerticalAlignment="Top" Height="100" Visibility="Collapsed">
         <Grid.ColumnDefinitions>
@@ -331,10 +355,12 @@
 
       <!-- ═══ 底部隔离带（Atelier 版）═══
            播放器 / 播放列表 / 歌词+频谱 / 时间·日期·天气，四栏之间只有发丝线。 -->
-      <Border x:Name="BottomBandBg" VerticalAlignment="Bottom" Height="300" Background="#F2F0E9"
+      <Border x:Name="BottomBandBg" VerticalAlignment="Bottom" Height="300" Background="{StaticResource BandPaperGradient}"
               Visibility="Collapsed" />
-      <Border x:Name="BottomBandLine" VerticalAlignment="Bottom" Height="1" Margin="0,0,0,300"
-              Background="#331A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
+      <Border x:Name="BottomBandGrid" VerticalAlignment="Bottom" Height="300" IsHitTestVisible="False"
+              Background="{StaticResource BandGridBrush}" Visibility="Collapsed" />
+      <Border x:Name="BottomBandLine" VerticalAlignment="Bottom" Height="3" Margin="0,0,0,300"
+              Background="#3D1A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
 
       <Grid x:Name="BandGrid" VerticalAlignment="Bottom" Height="300" Visibility="Collapsed">
         <Grid.ColumnDefinitions>
