@@ -208,7 +208,7 @@
         </Style>
     </Window.Resources>
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" TextElement.FontWeight="Medium">
       <!-- ═══ 顶部隔离带（Atelier 版）═══
            版式：品牌 | 四格指标 | 右侧元信息。全部 1px 发丝线，纸色底。 -->
       <Border x:Name="TopBandBg" VerticalAlignment="Top" Height="100" Background="{StaticResource BandPaperGradient}"

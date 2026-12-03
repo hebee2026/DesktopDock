@@ -6,6 +6,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -152,6 +153,7 @@ namespace DesktopDock.Views
             };
 
             var root = new Grid { Margin = new Thickness(16, 10, 16, 10) };
+            TextElement.SetFontWeight(root, FontWeights.Medium);
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -570,7 +572,7 @@ namespace DesktopDock.Views
             else
             {
                 var stack = new StackPanel();
-                _gpuChart.Height = 110;
+                _gpuChart.Height = 86;
                 _gpuChart.Max = 100;
                 stack.Children.Add(_gpuChart);
 
@@ -581,7 +583,7 @@ namespace DesktopDock.Views
                     var engValue = new TextBlock();
                     cell.Children.Add(CaptionHeader(eng, engValue));
                     _engineValues[eng] = engValue;
-                    var ec = new MiniChart { Max = 100, Height = 90 };
+                    var ec = new MiniChart { Max = 100, Height = 66 };
                     cell.Children.Add(ec);
                     _engineCharts[eng] = ec;
                     _engineBufs[eng] = new double[Samples];
@@ -592,14 +594,14 @@ namespace DesktopDock.Views
                 var vramGrid = new UniformGrid { Columns = 2, Rows = 1, Margin = new Thickness(0, 4, 0, 0) };
                 var vramCell = new StackPanel { Margin = new Thickness(1.5) };
                 vramCell.Children.Add(CaptionHeader("专用显存", _vramValueText));
-                _vramChart.Height = 56;
+                _vramChart.Height = 44;
                 _vramChart.AxisFormat = v => (v / 1024).ToString("0.0") + "G";
                 vramCell.Children.Add(_vramChart);
                 vramGrid.Children.Add(vramCell);
 
                 var sharedCell = new StackPanel { Margin = new Thickness(1.5) };
                 sharedCell.Children.Add(CaptionHeader("共享显存", _sharedValueText));
-                _sharedChart.Height = 56;
+                _sharedChart.Height = 44;
                 _sharedChart.AxisFormat = v => (v / 1024).ToString("0.0") + "G";
                 sharedCell.Children.Add(_sharedChart);
                 vramGrid.Children.Add(sharedCell);
