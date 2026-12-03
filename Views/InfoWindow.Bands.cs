@@ -56,7 +56,7 @@ namespace DesktopDock.Views
         private readonly List<BandStat> _bandStats = new List<BandStat>();
         private TextBlock _gpu0Value;
         private TextBlock _gpu1Value;
-        private TextBlock _netText;
+
 
         private TextBlock _bandTime;
         private TextBlock _bandSeconds;
@@ -696,7 +696,7 @@ namespace DesktopDock.Views
             var metaGrid = new Grid { HorizontalAlignment = HorizontalAlignment.Right };
             metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66 * s) });
-            for (int i = 0; i < 3; i++) metaGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int i = 0; i < 2; i++) metaGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             TextBlock MetaLabel(string text, int row, double topMargin)
             {
@@ -736,10 +736,6 @@ namespace DesktopDock.Views
             _gpu0Value = MetaValue(0, 0);
             MetaLabel("GPU1", 1, 0);
             _gpu1Value = MetaValue(1, 0);
-            MetaLabel("NET", 2, 8 * s);
-            _netText = MetaValue(2, 8 * s);
-            _netText.Text = "↑ --  ↓ --";
-            _netText.FontSize = 8.5 * s;
 
             GpuMeta.Children.Add(metaGrid);
 
@@ -992,8 +988,10 @@ namespace DesktopDock.Views
             if (_gpu1Value != null)
                 _gpu1Value.Text = ((int)Math.Round(SystemMonitor.Gpu1Percent)).ToString("00", CultureInfo.InvariantCulture) + "%";
 
-            if (_netText != null)
-                _netText.Text = "↑ " + FmtRate(SystemMonitor.NetUpBps) + "  ↓ " + FmtRate(SystemMonitor.NetDownBps);
+            if (TopNetDown != null)
+                TopNetDown.Text = "↓ " + FmtRate(SystemMonitor.NetDownBps);
+            if (TopNetUp != null)
+                TopNetUp.Text = "↑ " + FmtRate(SystemMonitor.NetUpBps);
         }
 
         // ───────────────────── 底带：刷新 ─────────────────────
@@ -1007,7 +1005,7 @@ namespace DesktopDock.Views
             string time = now.ToString("HH:mm", CultureInfo.InvariantCulture);
             _bandTime.Text = time;
             _bandSeconds.Text = ":" + now.ToString("ss", CultureInfo.InvariantCulture);
-            TopTime.Text = time;
+
 
             string date = now.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture);
             _bandDate.Text = date + "  " + now.ToString("dddd", CultureInfo.GetCultureInfo("zh-CN"));
@@ -1479,7 +1477,8 @@ namespace DesktopDock.Views
             BrandTagText.FontSize = 8 * s;
             BrandTag.Padding = new Thickness(5 * s, 2 * s, 5 * s, 2 * s);
             BrandTag.Margin = new Thickness(10 * s, 0, 0, 0);
-            TopTime.FontSize = 12.5 * s;
+            if (TopNetDown != null) TopNetDown.FontSize = 10.5 * s;
+            if (TopNetUp != null) TopNetUp.FontSize = 10.5 * s;
             TopStats.Margin = new Thickness(48 * s, 0, 0, 0);
             SearchField.Width = 300 * s;
             SearchField.Height = 32 * s;

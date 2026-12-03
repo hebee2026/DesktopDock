@@ -286,9 +286,11 @@
                     VerticalAlignment="Center" Margin="0,0,56,0">
           <StackPanel x:Name="GpuMeta" Orientation="Vertical" VerticalAlignment="Center" />
           <Border Width="1" Height="28" Background="#331A1C18" Margin="26,0,26,0" />
-          <StackPanel x:Name="ClockMeta" Orientation="Vertical" VerticalAlignment="Center" MinWidth="86">
-            <TextBlock x:Name="TopTime" Text="--:--" FontFamily="Cascadia Mono"
-                       FontSize="12.5" Foreground="#1A1C18" />
+          <StackPanel x:Name="ClockMeta" Orientation="Vertical" VerticalAlignment="Center" MinWidth="96">
+            <TextBlock x:Name="TopNetDown" Text="↓ --" FontFamily="Cascadia Mono"
+                       FontSize="10.5" Foreground="#1A1C18" TextAlignment="Right" />
+            <TextBlock x:Name="TopNetUp" Text="↑ --" FontFamily="Cascadia Mono"
+                       FontSize="10.5" Foreground="#6C6F64" TextAlignment="Right" Margin="0,2,0,0" />
           </StackPanel>
         </StackPanel>
       </Grid>
