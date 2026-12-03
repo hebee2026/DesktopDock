@@ -240,7 +240,7 @@
 
         <!-- 指标格由代码构建（CPU / RAM / GPU / DISK） -->
         <StackPanel x:Name="TopStats" Grid.Column="1" Orientation="Horizontal"
-                    HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,0,0,0" />
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" />
 
         <!-- 工具：计算器 / 便签 / 搜索 -->
         <StackPanel x:Name="TopTools" Grid.Column="3" Orientation="Horizontal"
@@ -289,8 +289,6 @@
           <StackPanel x:Name="ClockMeta" Orientation="Vertical" VerticalAlignment="Center" MinWidth="86">
             <TextBlock x:Name="TopTime" Text="--:--" FontFamily="Cascadia Mono"
                        FontSize="12.5" Foreground="#1A1C18" />
-            <TextBlock x:Name="TopDate" Text="" FontFamily="Inter" FontSize="7.2"
-                       Foreground="#6C6F64" Margin="0,3,0,0" />
           </StackPanel>
         </StackPanel>
       </Grid>

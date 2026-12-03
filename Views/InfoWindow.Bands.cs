@@ -812,7 +812,8 @@ namespace DesktopDock.Views
 
             var cell = new StackPanel
             {
-                Margin = new Thickness(0, 0, 30 * s, 0),
+                Width = 150 * s,
+                Margin = new Thickness(0, 0, 26 * s, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
 
@@ -826,6 +827,8 @@ namespace DesktopDock.Views
             });
 
             var valueRow = new StackPanel { Orientation = Orientation.Horizontal };
+
+            var valueLine = new StackPanel { Orientation = Orientation.Horizontal };
             var value = new TextBlock
             {
                 Text = "00",
@@ -847,9 +850,9 @@ namespace DesktopDock.Views
                 VerticalAlignment = VerticalAlignment.Bottom
             };
 
-            valueRow.Children.Add(value);
-            valueRow.Children.Add(unit);
-            cell.Children.Add(valueRow);
+            valueLine.Children.Add(value);
+            valueLine.Children.Add(unit);
+            valueRow.Children.Add(valueLine);
 
             var sub = new TextBlock
             {
@@ -857,11 +860,16 @@ namespace DesktopDock.Views
                 FontFamily = SansFont,
                 FontSize = 7.4 * s,
                 Foreground = FaintBrush,
-                Margin = new Thickness(1, 2 * s, 0, 0)
+                Width = 84 * s,
+                TextAlignment = TextAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(12 * s, 0, 0, 3 * s)
             };
-            cell.Children.Add(sub);
+            valueRow.Children.Add(sub);
 
-            double width = 92 * s;
+            cell.Children.Add(valueRow);
+
+            double width = 150 * s;
             var track = new Border
             {
                 Width = width,
@@ -1003,7 +1011,6 @@ namespace DesktopDock.Views
 
             string date = now.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture);
             _bandDate.Text = date + "  " + now.ToString("dddd", CultureInfo.GetCultureInfo("zh-CN"));
-            TopDate.Text = date + "  " + now.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant();
 
             if (_bandLyricHint != null)
                 _bandLyricHint.Visibility = string.IsNullOrWhiteSpace(LyricCur.Text)
@@ -1473,7 +1480,6 @@ namespace DesktopDock.Views
             BrandTag.Padding = new Thickness(5 * s, 2 * s, 5 * s, 2 * s);
             BrandTag.Margin = new Thickness(10 * s, 0, 0, 0);
             TopTime.FontSize = 12.5 * s;
-            TopDate.FontSize = 7.2 * s;
             TopStats.Margin = new Thickness(48 * s, 0, 0, 0);
             SearchField.Width = 300 * s;
             SearchField.Height = 32 * s;
