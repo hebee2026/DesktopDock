@@ -828,8 +828,9 @@ namespace DesktopDock.Views
             var value = new TextBlock
             {
                 Text = "00",
-                FontFamily = NumFont,
-                FontSize = 23 * s,
+                FontFamily = new FontFamily("HarmonyOS Sans"),
+                FontWeight = FontWeights.Black,
+                FontSize = 21 * s,
                 Foreground = InkBrush,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, -2 * s, 0, 0)
