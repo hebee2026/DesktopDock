@@ -34,11 +34,11 @@ namespace DesktopDock.Views
         private static readonly Brush RuleBrush = SolidA(0x33, 0x1A, 0x1C, 0x18);
 
         // ── 字体（固定排版系统，不跟随手写体设置；隔离带才有）──
-        private static readonly FontFamily SerifFont = new FontFamily("HarmonyOS Sans");
+        private static readonly FontFamily SerifFont = new FontFamily("HarmonyOS Sans SC");
         private static readonly FontFamily SerifLightFont = new FontFamily("Noto Serif SC Light");
-        private static readonly FontFamily SansFont = new FontFamily("HarmonyOS Sans");
-        private static readonly FontFamily NumFont = new FontFamily("HarmonyOS Sans");
-        private static readonly FontFamily MonoFont = new FontFamily("HarmonyOS Sans");
+        private static readonly FontFamily SansFont = new FontFamily("HarmonyOS Sans SC");
+        private static readonly FontFamily NumFont = new FontFamily("HarmonyOS Sans SC");
+        private static readonly FontFamily MonoFont = new FontFamily("HarmonyOS Sans SC");
 
         private sealed class BandStat
         {
@@ -828,7 +828,7 @@ namespace DesktopDock.Views
             var value = new TextBlock
             {
                 Text = "00",
-                FontFamily = new FontFamily("HarmonyOS Sans"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontWeight = FontWeights.Medium,
                 FontSize = 21 * s,
                 Foreground = InkBrush,
@@ -1662,11 +1662,11 @@ namespace DesktopDock.Views
             // 时钟列：左侧留一条空隙，分隔线不会被时间“带着跑”
             CellClock.Margin = new Thickness(44 * s, 0, 52 * s, 0);
 
-            _bandTime.FontFamily = new FontFamily("HarmonyOS Sans");
+            _bandTime.FontFamily = new FontFamily("HarmonyOS Sans SC");
             _bandTime.FontWeight = FontWeights.Medium;
             _bandTime.FontSize = 52 * s;
             _bandTime.Foreground = InkBrush;
-            _bandSeconds.FontFamily = new FontFamily("HarmonyOS Sans");
+            _bandSeconds.FontFamily = new FontFamily("HarmonyOS Sans SC");
             _bandSeconds.FontWeight = FontWeights.Medium;
             _bandSeconds.FontSize = 24 * s;
             _bandSeconds.Foreground = DimBrush;

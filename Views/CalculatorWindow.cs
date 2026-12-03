@@ -93,7 +93,7 @@ namespace DesktopDock.Views
             head.Children.Add(new TextBlock
             {
                 Text = Track("CALCULATOR"),
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 8,
                 Foreground = Solid("#6C6F64"),
                 VerticalAlignment = VerticalAlignment.Center
@@ -137,7 +137,7 @@ namespace DesktopDock.Views
             // 输入
             _input = new TextBox
             {
-                FontFamily = new FontFamily("Cascadia Mono"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 22,
                 Foreground = Solid("#1A1C18"),
                 Background = Brushes.Transparent,
@@ -170,7 +170,7 @@ namespace DesktopDock.Views
             _result = new TextBlock
             {
                 Text = "",
-                FontFamily = new FontFamily("Cascadia Mono"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 28,
                 Foreground = Solid("#3D5A46"),
                 Margin = new Thickness(0, 0, 0, 10)
@@ -203,7 +203,7 @@ namespace DesktopDock.Views
                         Margin = new Thickness(3),
                         Height = 34,
                         FontSize = 13,
-                        FontFamily = new FontFamily("Cascadia Mono"),
+                        FontFamily = new FontFamily("HarmonyOS Sans SC"),
                         Cursor = Cursors.Hand,
                         Focusable = false,
                         Background = Brushes.Transparent,
@@ -224,7 +224,7 @@ namespace DesktopDock.Views
             _hint = new TextBlock
             {
                 Text = "键盘打数字 · 回车 = 计算 · ESC 关闭",
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 7.5,
                 Foreground = Solid("#A6A89C"),
                 Margin = new Thickness(0, 8, 0, 0)
@@ -240,7 +240,7 @@ namespace DesktopDock.Views
             hist.Children.Add(new TextBlock
             {
                 Text = "最近 10 次",
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 8,
                 Foreground = Solid("#6C6F64"),
                 Margin = new Thickness(0, 0, 0, 8)
@@ -365,7 +365,7 @@ namespace DesktopDock.Views
                 var tb = new TextBlock
                 {
                     Text = text,
-                    FontFamily = new FontFamily("Cascadia Mono"),
+                    FontFamily = new FontFamily("HarmonyOS Sans SC"),
                     FontSize = 9,
                     Foreground = Solid("#6C6F64"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -388,7 +388,7 @@ namespace DesktopDock.Views
                 _historyList.Children.Add(new TextBlock
                 {
                     Text = "（还没有记录）",
-                    FontFamily = new FontFamily("Inter"),
+                    FontFamily = new FontFamily("HarmonyOS Sans SC"),
                     FontSize = 8,
                     Foreground = Solid("#A6A89C")
                 });

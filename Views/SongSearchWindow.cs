@@ -73,7 +73,7 @@ namespace DesktopDock.Views
             var host = new Grid();
             _input = new TextBox
             {
-                FontFamily = new FontFamily("Noto Serif SC"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 17,
                 Foreground = Solid("#1A1C18"),
                 Background = Brushes.Transparent,
@@ -92,7 +92,7 @@ namespace DesktopDock.Views
             _placeholder = new TextBlock
             {
                 Text = "搜索歌曲名…",
-                FontFamily = new FontFamily("Noto Serif SC"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 17,
                 Foreground = Solid("#A6A89C"),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -104,7 +104,7 @@ namespace DesktopDock.Views
             var hint = new TextBlock
             {
                 Text = "边打边过滤下方面板 · ESC 关闭（搜索词会保留）",
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 7.5,
                 Foreground = Solid("#A6A89C"),
                 Margin = new Thickness(0, 8, 0, 0)

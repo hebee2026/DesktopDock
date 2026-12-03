@@ -76,7 +76,7 @@ namespace DesktopDock.Views
             title.Children.Add(new TextBlock
             {
                 Text = "磁盘",
-                FontFamily = new FontFamily("HarmonyOS Sans"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 12,
                 Foreground = Solid("#1A1C18"),
                 VerticalAlignment = VerticalAlignment.Center
@@ -84,7 +84,7 @@ namespace DesktopDock.Views
             title.Children.Add(new TextBlock
             {
                 Text = Track("DRIVES"),
-                FontFamily = new FontFamily("HarmonyOS Sans"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 7.5,
                 Foreground = Solid("#8A8C80"),
                 Margin = new Thickness(8, 0, 0, 0),
@@ -118,7 +118,7 @@ namespace DesktopDock.Views
             Grid.SetRow(scroll, 1);
             root.Children.Add(scroll);
 
-            _summary.FontFamily = new FontFamily("HarmonyOS Sans");
+            _summary.FontFamily = new FontFamily("HarmonyOS Sans SC");
             _summary.FontSize = 8;
             _summary.Foreground = Solid("#8A8C80");
             _summary.Margin = new Thickness(0, 8, 0, 0);
@@ -173,7 +173,7 @@ namespace DesktopDock.Views
             var driveText = new TextBlock
             {
                 Text = d.Name.TrimEnd('\\'),
-                FontFamily = new FontFamily("HarmonyOS Sans"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 13,
                 Foreground = Solid("#1A1C18"),
                 VerticalAlignment = VerticalAlignment.Center
@@ -184,7 +184,7 @@ namespace DesktopDock.Views
             body.Children.Add(new TextBlock
             {
                 Text = label,
-                FontFamily = new FontFamily("HarmonyOS Sans"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 10,
                 Foreground = Solid("#1A1C18")
             });
@@ -211,7 +211,7 @@ namespace DesktopDock.Views
             var sizes = new TextBlock
             {
                 Text = "可用 " + Fmt(d.AvailableFreeSpace) + "  /  共 " + Fmt(d.TotalSize),
-                FontFamily = new FontFamily("HarmonyOS Sans"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 8.5,
                 Foreground = Solid("#6C6F64"),
                 VerticalAlignment = VerticalAlignment.Center,

@@ -109,7 +109,7 @@ namespace DesktopDock.Views
             head.Children.Add(new TextBlock
             {
                 Text = "便签  NOTES",
-                FontFamily = new FontFamily("Noto Serif SC"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 12,
                 Foreground = Solid("#1A1C18"),
                 VerticalAlignment = VerticalAlignment.Center
@@ -152,7 +152,7 @@ namespace DesktopDock.Views
 
             _box = new TextBox
             {
-                FontFamily = new FontFamily("Noto Serif SC"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 14,
                 Foreground = Solid("#1A1C18"),
                 Background = Brushes.Transparent,
@@ -181,7 +181,7 @@ namespace DesktopDock.Views
             _status = new TextBlock
             {
                 Text = "自动保存 · ESC 关闭",
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 7.5,
                 Foreground = Solid("#A6A89C"),
                 Margin = new Thickness(0, 8, 0, 0)
@@ -195,7 +195,7 @@ namespace DesktopDock.Views
             hist.Children.Add(new TextBlock
             {
                 Text = "最近 10 个版本",
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans SC"),
                 FontSize = 8,
                 Foreground = Solid("#6C6F64"),
                 Margin = new Thickness(0, 0, 0, 8)
@@ -306,7 +306,7 @@ namespace DesktopDock.Views
                 _historyList.Children.Add(new TextBlock
                 {
                     Text = "（还没有历史版本）",
-                    FontFamily = new FontFamily("Inter"),
+                    FontFamily = new FontFamily("HarmonyOS Sans SC"),
                     FontSize = 8,
                     Foreground = Solid("#A6A89C")
                 });
@@ -324,14 +324,14 @@ namespace DesktopDock.Views
                 panel.Children.Add(new TextBlock
                 {
                     Text = version.Time,
-                    FontFamily = new FontFamily("Cascadia Mono"),
+                    FontFamily = new FontFamily("HarmonyOS Sans SC"),
                     FontSize = 7.5,
                     Foreground = Solid("#A6A89C")
                 });
                 panel.Children.Add(new TextBlock
                 {
                     Text = preview,
-                    FontFamily = new FontFamily("Noto Serif SC"),
+                    FontFamily = new FontFamily("HarmonyOS Sans SC"),
                     FontSize = 9.5,
                     Foreground = Solid("#6C6F64"),
                     TextTrimming = TextTrimming.CharacterEllipsis

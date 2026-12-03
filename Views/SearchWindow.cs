@@ -40,9 +40,9 @@ namespace DesktopDock.Views
         private static readonly Brush SelBg = Solid("#0F1A1C18");
         private static readonly Brush HoverBg = Solid("#081A1C18");
 
-        private static readonly FontFamily Serif = new FontFamily("Noto Serif SC");
-        private static readonly FontFamily Sans = new FontFamily("Inter");
-        private static readonly FontFamily Mono = new FontFamily("Cascadia Mono");
+        private static readonly FontFamily Serif = new FontFamily("HarmonyOS Sans SC");
+        private static readonly FontFamily Sans = new FontFamily("HarmonyOS Sans SC");
+        private static readonly FontFamily Mono = new FontFamily("HarmonyOS Sans SC");
 
         private static Brush Solid(string hex)
         {
