@@ -402,7 +402,7 @@ namespace DesktopDock.Views
                 Text = "--",
                 FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 26,
-                FontWeight = FontWeights.Bold,
+                FontWeight = FontWeights.Medium,
                 Foreground = Solid("#1A1C18")
             };
             _bigValues[index] = value;

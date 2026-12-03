@@ -829,7 +829,7 @@ namespace DesktopDock.Views
             {
                 Text = "00",
                 FontFamily = new FontFamily("HarmonyOS Sans"),
-                FontWeight = FontWeights.Bold,
+                FontWeight = FontWeights.Medium,
                 FontSize = 21 * s,
                 Foreground = InkBrush,
                 VerticalAlignment = VerticalAlignment.Bottom,
@@ -1643,11 +1643,11 @@ namespace DesktopDock.Views
             CellClock.Margin = new Thickness(44 * s, 0, 52 * s, 0);
 
             _bandTime.FontFamily = new FontFamily("HarmonyOS Sans");
-            _bandTime.FontWeight = FontWeights.Bold;
+            _bandTime.FontWeight = FontWeights.Medium;
             _bandTime.FontSize = 52 * s;
             _bandTime.Foreground = InkBrush;
             _bandSeconds.FontFamily = new FontFamily("HarmonyOS Sans");
-            _bandSeconds.FontWeight = FontWeights.Bold;
+            _bandSeconds.FontWeight = FontWeights.Medium;
             _bandSeconds.FontSize = 24 * s;
             _bandSeconds.Foreground = DimBrush;
             _bandSeconds.Margin = new Thickness(3 * s, 0, 0, 8 * s);
