@@ -281,18 +281,52 @@
         </Button>
         </StackPanel>
 
-        <!-- 右侧：GPU0/GPU1 读数 + 日期时间 -->
+        <!-- 右侧：GPU0/GPU1 读数 -->
         <StackPanel x:Name="TopMeta" Grid.Column="4" Orientation="Horizontal"
                     VerticalAlignment="Center" Margin="0,0,56,0">
           <StackPanel x:Name="GpuMeta" Orientation="Vertical" VerticalAlignment="Center" />
-          <Border Width="1" Height="28" Background="#331A1C18" Margin="26,0,26,0" />
-          <StackPanel x:Name="ClockMeta" Orientation="Vertical" VerticalAlignment="Center" MinWidth="96">
-            <TextBlock x:Name="TopNetDown" Text="↓ --" FontFamily="Cascadia Mono"
-                       FontSize="10.5" Foreground="#1A1C18" TextAlignment="Right" />
-            <TextBlock x:Name="TopNetUp" Text="↑ --" FontFamily="Cascadia Mono"
-                       FontSize="10.5" Foreground="#6C6F64" TextAlignment="Right" Margin="0,2,0,0" />
-          </StackPanel>
         </StackPanel>
+        <!-- 网络速率：下载 / 上传两行 -->
+        <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Right"
+                    VerticalAlignment="Center" Margin="0,0,20,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,3">
+              <Grid Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,5,0">
+                <Ellipse Stroke="#8A8C80" StrokeThickness="0.9" Margin="0.6" />
+                <Ellipse Stroke="#8A8C80" StrokeThickness="0.9" Width="5.6" Height="11" />
+                <Line X1="1" Y1="6" X2="11" Y2="6" Stroke="#8A8C80" StrokeThickness="0.9" />
+              </Grid>
+              <TextBlock x:Name="TopNetTitle" Text="网络" FontFamily="Inter" FontSize="8.5"
+                         Foreground="#8A8C80" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="26" />
+                <ColumnDefinition Width="74" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="TopNetDownArrow" Text="↓" FontFamily="Cascadia Mono" FontSize="9"
+                         Foreground="#6C6F64" VerticalAlignment="Center" />
+              <TextBlock x:Name="TopNetDownLabel" Grid.Column="1" Text="下载" FontFamily="Inter" FontSize="8"
+                         Foreground="#8A8C80" VerticalAlignment="Center" />
+              <TextBlock x:Name="TopNetDown" Grid.Column="2" Text="0 B/s" FontFamily="Cascadia Mono"
+                         FontSize="10" Foreground="#1A1C18" TextAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid Margin="0,1,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="26" />
+                <ColumnDefinition Width="74" />
+              </Grid.ColumnDefinitions>
+              <TextBlock x:Name="TopNetUpArrow" Text="↑" FontFamily="Cascadia Mono" FontSize="9"
+                         Foreground="#6C6F64" VerticalAlignment="Center" />
+              <TextBlock x:Name="TopNetUpLabel" Grid.Column="1" Text="上传" FontFamily="Inter" FontSize="8"
+                         Foreground="#8A8C80" VerticalAlignment="Center" />
+              <TextBlock x:Name="TopNetUp" Grid.Column="2" Text="0 B/s" FontFamily="Cascadia Mono"
+                         FontSize="10" Foreground="#6C6F64" TextAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+          </StackPanel>
       </Grid>
 
       <!-- ═══ 底部隔离带（Atelier 版）═══

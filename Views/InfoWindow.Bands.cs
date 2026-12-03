@@ -808,8 +808,8 @@ namespace DesktopDock.Views
 
             var cell = new StackPanel
             {
-                Width = 150 * s,
-                Margin = new Thickness(0, 0, 26 * s, 0),
+                Width = 96 * s,
+                Margin = new Thickness(0, 0, 16 * s, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
 
@@ -856,7 +856,7 @@ namespace DesktopDock.Views
                 FontFamily = SansFont,
                 FontSize = 7.4 * s,
                 Foreground = FaintBrush,
-                Width = 84 * s,
+                Width = 56 * s,
                 TextAlignment = TextAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(12 * s, 0, 0, 3 * s)
@@ -865,7 +865,7 @@ namespace DesktopDock.Views
 
             cell.Children.Add(valueRow);
 
-            double width = 150 * s;
+            double width = 96 * s;
             var track = new Border
             {
                 Width = width,
@@ -897,6 +897,14 @@ namespace DesktopDock.Views
                 Read = read,
                 Max = max
             });
+        }
+
+        private static string FmtNet(double bytesPerSec)
+        {
+            double v = Math.Max(0, bytesPerSec);
+            if (v >= 1048576) return (v / 1048576).ToString("0.0", CultureInfo.InvariantCulture) + " M/s";
+            if (v >= 1024) return (v / 1024).ToString("0", CultureInfo.InvariantCulture) + " K/s";
+            return v.ToString("0", CultureInfo.InvariantCulture) + " B/s";
         }
 
         private static string FmtRate(double bytesPerSec)
@@ -989,9 +997,9 @@ namespace DesktopDock.Views
                 _gpu1Value.Text = ((int)Math.Round(SystemMonitor.Gpu1Percent)).ToString("00", CultureInfo.InvariantCulture) + "%";
 
             if (TopNetDown != null)
-                TopNetDown.Text = "↓ " + FmtRate(SystemMonitor.NetDownBps);
+                TopNetDown.Text = FmtNet(SystemMonitor.NetDownBps);
             if (TopNetUp != null)
-                TopNetUp.Text = "↑ " + FmtRate(SystemMonitor.NetUpBps);
+                TopNetUp.Text = FmtNet(SystemMonitor.NetUpBps);
         }
 
         // ───────────────────── 底带：刷新 ─────────────────────
@@ -1477,10 +1485,15 @@ namespace DesktopDock.Views
             BrandTagText.FontSize = 8 * s;
             BrandTag.Padding = new Thickness(5 * s, 2 * s, 5 * s, 2 * s);
             BrandTag.Margin = new Thickness(10 * s, 0, 0, 0);
-            if (TopNetDown != null) TopNetDown.FontSize = 10.5 * s;
-            if (TopNetUp != null) TopNetUp.FontSize = 10.5 * s;
+            if (TopNetTitle != null) TopNetTitle.FontSize = 8.5 * s;
+            if (TopNetDownArrow != null) TopNetDownArrow.FontSize = 9 * s;
+            if (TopNetUpArrow != null) TopNetUpArrow.FontSize = 9 * s;
+            if (TopNetDownLabel != null) TopNetDownLabel.FontSize = 8 * s;
+            if (TopNetUpLabel != null) TopNetUpLabel.FontSize = 8 * s;
+            if (TopNetDown != null) TopNetDown.FontSize = 10 * s;
+            if (TopNetUp != null) TopNetUp.FontSize = 10 * s;
             TopStats.Margin = new Thickness(48 * s, 0, 0, 0);
-            SearchField.Width = 300 * s;
+            SearchField.Width = 212 * s;
             SearchField.Height = 32 * s;
             SearchHintBand.FontSize = 9.5 * s;
 
