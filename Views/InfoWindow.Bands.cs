@@ -1506,7 +1506,7 @@ namespace DesktopDock.Views
             BrandTagText.FontSize = 8 * s;
             BrandTag.Padding = new Thickness(5 * s, 2 * s, 5 * s, 2 * s);
             BrandTag.Margin = new Thickness(10 * s, 0, 0, 0);
-            if (TopNetTitle != null) TopNetTitle.FontSize = 8.5 * s;
+            if (TopNetTitle != null) TopNetTitle.FontSize = 8 * s;
             if (TopNetDownArrow != null) TopNetDownArrow.FontSize = 9 * s;
             if (TopNetUpArrow != null) TopNetUpArrow.FontSize = 9 * s;
             if (TopNetDownLabel != null) TopNetDownLabel.FontSize = 8 * s;
