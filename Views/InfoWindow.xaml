@@ -76,7 +76,7 @@
             <Setter Property="BorderBrush" Value="#2E1A1C18" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="#6C6F64" />
-            <Setter Property="FontFamily" Value="Inter" />
+            <Setter Property="FontFamily" Value="HarmonyOS Sans SC" />
             <Setter Property="FontSize" Value="9.5" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
