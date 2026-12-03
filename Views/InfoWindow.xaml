@@ -313,7 +313,7 @@
         <!-- 网络速率：下载 / 上传两行 -->
         <StackPanel Grid.Column="2" Orientation="Vertical" HorizontalAlignment="Right"
                     VerticalAlignment="Center" Margin="0,0,20,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,3">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,0,0,4">
               <Grid Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,5,0">
                 <Ellipse Stroke="#8A8C80" StrokeThickness="0.9" Margin="0.6" />
                 <Ellipse Stroke="#8A8C80" StrokeThickness="0.9" Width="5.6" Height="11" />
