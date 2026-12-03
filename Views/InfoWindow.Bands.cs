@@ -808,7 +808,7 @@ namespace DesktopDock.Views
 
             var cell = new StackPanel
             {
-                Width = 96 * s,
+                Width = 124 * s,
                 Margin = new Thickness(0, 0, 16 * s, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -855,9 +855,9 @@ namespace DesktopDock.Views
             {
                 Text = "",
                 FontFamily = SansFont,
-                FontSize = 7.4 * s,
+                FontSize = 7.0 * s,
                 Foreground = FaintBrush,
-                Width = 56 * s,
+                Width = 70 * s,
                 TextAlignment = TextAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(12 * s, 0, 0, 3 * s)
@@ -866,7 +866,7 @@ namespace DesktopDock.Views
 
             cell.Children.Add(valueRow);
 
-            double width = 96 * s;
+            double width = 124 * s;
             var track = new Border
             {
                 Width = width,
@@ -885,6 +885,18 @@ namespace DesktopDock.Views
 
             track.Child = fill;
             cell.Children.Add(track);
+
+            if (label == "DISK")
+            {
+                cell.Cursor = Cursors.Hand;
+                cell.ToolTip = "磁盘卡片";
+                cell.MouseLeftButtonUp += (a, b) =>
+                {
+                    b.Handled = true;
+                    DiskCardWindow.Toggle();
+                };
+            }
+
             TopStats.Children.Add(cell);
 
             _bandStats.Add(new BandStat
