@@ -166,7 +166,7 @@ namespace DesktopDock.Views
             head.Children.Add(new TextBlock
             {
                 Text = "硬件详情  HARDWARE",
-                FontFamily = new FontFamily("Noto Serif SC"),
+                FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 14,
                 Foreground = Solid("#1A1C18"),
                 VerticalAlignment = VerticalAlignment.Center
@@ -212,14 +212,14 @@ namespace DesktopDock.Views
                 stack.Children.Add(new TextBlock
                 {
                     Text = ItemTitles[i],
-                    FontFamily = new FontFamily("Noto Serif SC"),
+                    FontFamily = new FontFamily("HarmonyOS Sans"),
                     FontSize = 11,
                     Foreground = Solid("#1A1C18")
                 });
                 var sub = new TextBlock
                 {
                     Text = "--",
-                    FontFamily = new FontFamily("Cascadia Mono"),
+                    FontFamily = new FontFamily("HarmonyOS Sans"),
                     FontSize = 8,
                     Foreground = Solid("#8A8C80"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -246,7 +246,7 @@ namespace DesktopDock.Views
             var hint = new TextBlock
             {
                 Text = "1 秒刷新 · 60 秒窗口 · 点品牌方块 / ESC / × 关闭",
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 7,
                 Foreground = Solid("#A6A89C"),
                 Margin = new Thickness(0, 6, 0, 0)
@@ -364,7 +364,7 @@ namespace DesktopDock.Views
         {
             return new TextBlock
             {
-                FontFamily = new FontFamily("Cascadia Mono"),
+                FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 10.5,
                 Foreground = Solid("#1A1C18"),
                 Margin = new Thickness(0, 1, 0, 0)
@@ -376,7 +376,7 @@ namespace DesktopDock.Views
             return new TextBlock
             {
                 Text = text,
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 7,
                 Foreground = Solid("#8A8C80")
             };
@@ -400,8 +400,9 @@ namespace DesktopDock.Views
             var value = new TextBlock
             {
                 Text = "--",
-                FontFamily = new FontFamily("Segoe UI Variable Display Light"),
+                FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 26,
+                FontWeight = FontWeights.Bold,
                 Foreground = Solid("#1A1C18")
             };
             _bigValues[index] = value;
@@ -409,7 +410,7 @@ namespace DesktopDock.Views
             _bigCaptions[index] = new TextBlock
             {
                 Text = caption,
-                FontFamily = new FontFamily("Inter"),
+                FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 7,
                 Foreground = Solid("#8A8C80")
             };
@@ -417,7 +418,7 @@ namespace DesktopDock.Views
             _bigRight[index] = new TextBlock
             {
                 Text = "",
-                FontFamily = new FontFamily("Cascadia Mono"),
+                FontFamily = new FontFamily("HarmonyOS Sans"),
                 FontSize = 8.5,
                 Foreground = Solid("#6C6F64"),
                 HorizontalAlignment = HorizontalAlignment.Right,
@@ -433,7 +434,7 @@ namespace DesktopDock.Views
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.Children.Add(SmallCaption(caption));
-            value.FontFamily = new FontFamily("Cascadia Mono");
+            value.FontFamily = new FontFamily("HarmonyOS Sans");
             value.FontSize = 8;
             value.Foreground = Solid("#3D5A46");
             value.HorizontalAlignment = HorizontalAlignment.Right;
@@ -537,7 +538,7 @@ namespace DesktopDock.Views
                 rateHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 rateHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 rateHead.Children.Add(SmallCaption("磁盘传输速率"));
-                _diskRateScale.FontFamily = new FontFamily("Cascadia Mono");
+                _diskRateScale.FontFamily = new FontFamily("HarmonyOS Sans");
                 _diskRateScale.FontSize = 8;
                 _diskRateScale.Foreground = Solid("#8A8C80");
                 Grid.SetColumn(_diskRateScale, 1);

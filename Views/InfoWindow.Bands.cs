@@ -34,11 +34,11 @@ namespace DesktopDock.Views
         private static readonly Brush RuleBrush = SolidA(0x33, 0x1A, 0x1C, 0x18);
 
         // ── 字体（固定排版系统，不跟随手写体设置；隔离带才有）──
-        private static readonly FontFamily SerifFont = new FontFamily("Noto Serif SC");
+        private static readonly FontFamily SerifFont = new FontFamily("HarmonyOS Sans");
         private static readonly FontFamily SerifLightFont = new FontFamily("Noto Serif SC Light");
-        private static readonly FontFamily SansFont = new FontFamily("Inter");
-        private static readonly FontFamily NumFont = new FontFamily("Segoe UI Variable Display Light");
-        private static readonly FontFamily MonoFont = new FontFamily("Cascadia Mono");
+        private static readonly FontFamily SansFont = new FontFamily("HarmonyOS Sans");
+        private static readonly FontFamily NumFont = new FontFamily("HarmonyOS Sans");
+        private static readonly FontFamily MonoFont = new FontFamily("HarmonyOS Sans");
 
         private sealed class BandStat
         {
