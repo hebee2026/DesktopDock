@@ -1032,9 +1032,17 @@ namespace DesktopDock.Views
             _bandDate.Text = date + "  " + now.ToString("dddd", CultureInfo.GetCultureInfo("zh-CN"));
 
             if (_bandLyricHint != null)
+            {
+                // 播放中但没有歌词 → 提示纯音乐；未播放 → 暂无歌词
+                string hint = _playing
+                    ? "此歌曲为纯音乐"
+                    : TrackText("NO LYRICS") + "  暂无歌词";
+                if (_bandLyricHint.Text != hint) _bandLyricHint.Text = hint;
+
                 _bandLyricHint.Visibility = string.IsNullOrWhiteSpace(LyricCur.Text)
                     ? Visibility.Visible
                     : Visibility.Collapsed;
+            }
 
             if (_local.Index != _bandListIndex)
             {
