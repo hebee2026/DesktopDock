@@ -829,7 +829,7 @@ namespace DesktopDock.Views
             {
                 Text = "00",
                 FontFamily = new FontFamily("HarmonyOS Sans"),
-                FontWeight = FontWeights.Black,
+                FontWeight = FontWeights.Bold,
                 FontSize = 21 * s,
                 Foreground = InkBrush,
                 VerticalAlignment = VerticalAlignment.Bottom,
@@ -1642,10 +1642,12 @@ namespace DesktopDock.Views
             // 时钟列：左侧留一条空隙，分隔线不会被时间“带着跑”
             CellClock.Margin = new Thickness(44 * s, 0, 52 * s, 0);
 
-            _bandTime.FontFamily = NumFont;
+            _bandTime.FontFamily = new FontFamily("HarmonyOS Sans");
+            _bandTime.FontWeight = FontWeights.Bold;
             _bandTime.FontSize = 52 * s;
             _bandTime.Foreground = InkBrush;
-            _bandSeconds.FontFamily = NumFont;
+            _bandSeconds.FontFamily = new FontFamily("HarmonyOS Sans");
+            _bandSeconds.FontWeight = FontWeights.Bold;
             _bandSeconds.FontSize = 24 * s;
             _bandSeconds.Foreground = DimBrush;
             _bandSeconds.Margin = new Thickness(3 * s, 0, 0, 8 * s);
