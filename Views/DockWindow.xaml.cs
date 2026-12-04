@@ -1512,7 +1512,7 @@ namespace DesktopDock.Views
             menu.Items.Add(Make("新建文件夹", NewFolderOnDesktop));
             menu.Items.Add(new Separator());
             menu.Items.Add(Make("打开桌面文件夹", OpenDesktopFolder));
-            menu.Items.Add(Make("硬盘模式", () => HardwarePanelWindow.ShowPage(2)));
+            menu.Items.Add(Make("硬盘模式", ShowDrives));
 
             var hideIcons = new MenuItem { Header = "隐藏桌面图标", IsCheckable = true, IsChecked = _s.HideDesktopIcons };
             hideIcons.Click += (s, e) =>
