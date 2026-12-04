@@ -135,8 +135,15 @@
                         <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="11" Foreground="#59FFFFFF"
                                    TextTrimming="CharacterEllipsis" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Border x:Name="DiskBarTrack" Width="54" Height="4" Background="#33FFFFFF"
+                                    CornerRadius="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Border x:Name="DiskBarFill" Background="#E8C79B" CornerRadius="2"
+                                        HorizontalAlignment="Left" Width="0" />
+                            </Border>
                             <TextBlock x:Name="DiskFreeText" VerticalAlignment="Center" FontSize="10"
                                        Foreground="#59FFFFFF" Margin="0,0,10,0" />
+                            <TextBlock x:Name="DiskModeLink" Text="硬盘" VerticalAlignment="Center" FontSize="10"
+                                       Foreground="#B3FFFFFF" Margin="0,0,10,0" Cursor="Hand" ToolTip="硬盘模式" />
                             <Button x:Name="TransitBtn" Style="{StaticResource IconButton}" Width="26" Height="26"
                                     Content="&#xE7C3;" ToolTip="临时中转站" Click="TransitBtn_Click"
                                     Visibility="Collapsed" />

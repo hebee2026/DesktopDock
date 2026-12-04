@@ -189,22 +189,6 @@ namespace DesktopDock.Views
                 Foreground = Solid("#1A1C18")
             });
 
-            var track = new Border
-            {
-                Height = 6,
-                Background = Solid("#E9E5D8"),
-                Margin = new Thickness(0, 6, 0, 5),
-                CornerRadius = new CornerRadius(1)
-            };
-            var fill = new Border
-            {
-                Width = 0,
-                Background = Solid("#E8C79B"),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                CornerRadius = new CornerRadius(1)
-            };
-            track.Child = fill;
-            body.Children.Add(track);
             Grid.SetColumn(body, 1);
             row.Children.Add(body);
 
@@ -220,18 +204,6 @@ namespace DesktopDock.Views
             };
             Grid.SetColumn(sizes, 2);
             row.Children.Add(sizes);
-
-            row.Loaded += (s, e) =>
-            {
-                double w = track.ActualWidth;
-                fill.Width = Math.Max(2, Math.Min(1, used) * w);
-            };
-            row.SizeChanged += (s, e) =>
-            {
-                double w = track.ActualWidth;
-                fill.Width = Math.Max(2, Math.Min(1, used) * w);
-            };
-
             row.MouseLeftButtonUp += (s, e) =>
             {
                 try

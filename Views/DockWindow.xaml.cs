@@ -70,6 +70,11 @@ namespace DesktopDock.Views
                 if (!d.IsReady) return;
                 DiskFreeText.Text = d.Name.TrimEnd('\\') + "  "
                     + (d.AvailableFreeSpace / 1073741824.0).ToString("0") + " GB 可用";
+
+                double usedRatio = d.TotalSize > 0
+                    ? (d.TotalSize - d.AvailableFreeSpace) / (double)d.TotalSize : 0;
+                double barWidth = DiskBarTrack.ActualWidth > 0 ? DiskBarTrack.ActualWidth : 54;
+                DiskBarFill.Width = Math.Max(2, Math.Min(1, usedRatio) * barWidth);
             }
             catch { }
         }
@@ -91,6 +96,8 @@ namespace DesktopDock.Views
             InitializeComponent();
             _s = settings;
             UpdateDiskFree();
+            DiskModeLink.MouseLeftButtonUp += (s, e) => ShowDrives();
+            DiskBarTrack.SizeChanged += (s, e) => UpdateDiskFree();
 
             // 允许把文件从资源管理器拖进来（默认复制，按住 Shift 是移动）
             AllowDrop = true;
