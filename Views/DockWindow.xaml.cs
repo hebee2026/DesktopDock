@@ -1210,6 +1210,7 @@ namespace DesktopDock.Views
         /// <summary>硬盘模式：把右栏切换成磁盘列表，点盘符用内置浏览打开</summary>
         private void ShowDrives()
         {
+            HardwarePanelWindow.CloseIfOpen();
             try
             {
                 _folderPath = null;

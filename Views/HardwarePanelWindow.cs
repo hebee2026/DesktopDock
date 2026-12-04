@@ -105,6 +105,12 @@ namespace DesktopDock.Views
         private readonly long _netSpeed;
         private readonly string _netIpText;
 
+        /// <summary>如果面板开着就收起来（切到收纳盒浏览时用）</summary>
+        public static void CloseIfOpen()
+        {
+            if (_instance != null && _instance.IsVisible) _instance.HideAnimated();
+        }
+
         /// <summary>从顶带指标格打开，并直接切到对应页（0 CPU / 1 内存 / 4 GPU）</summary>
         public static void ShowPage(int index)
         {
