@@ -69,6 +69,8 @@ namespace DesktopDock.Views
         // 歌曲搜索 / 刷新
         private string _bandFilter = "";
         private Button _songSearchBtn;
+        private Button _coverBtn;
+        private bool _coverMode;
         private Button _songRefreshBtn;
 
         // 播放列表滚动条
@@ -173,6 +175,18 @@ namespace DesktopDock.Views
 
             searchRow.Children.Add(_songSearchBtn);
             searchRow.Children.Add(_songRefreshBtn);
+
+            _coverBtn = new Button
+            {
+                Style = TryFindResource("BandTextButton") as Style,
+                Content = "封面",
+                Width = 44 * s0,
+                Height = 24 * s0,
+                FontSize = 8.5 * s0,
+                Margin = new Thickness(6 * s0, 0, 0, 0)
+            };
+            _coverBtn.Click += (a, b) => ToggleCoverMode();
+            searchRow.Children.Add(_coverBtn);
 
             CellPlayer.Children.Clear();
             CellPlayer.Children.Add(searchRow);
@@ -1688,6 +1702,72 @@ namespace DesktopDock.Views
             }
 
             RefreshBandPlaylist();
+            ApplyCoverLayout(s);
+        }
+
+        /// <summary>切换「封面模式」：封面移到歌名上方，播放器整体下沉</summary>
+        private void ToggleCoverMode()
+        {
+            _coverMode = !_coverMode;
+            if (_coverBtn != null)
+            {
+                _coverBtn.Content = _coverMode ? "封面开" : "封面";
+                _coverBtn.Foreground = _coverMode ? InkBrush : FaintBrush;
+            }
+            ApplyCoverLayout(_uiScale > 0 ? _uiScale : 1);
+        }
+
+        private void ApplyCoverLayout(double s)
+        {
+            if (MusicBlock == null || CoverBox == null || MusicText == null) return;
+
+            if (_coverMode)
+            {
+                MusicBlock.ColumnDefinitions.Clear();
+                MusicBlock.RowDefinitions.Clear();
+                MusicBlock.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                MusicBlock.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                CoverBox.Visibility = Visibility.Visible;
+                CoverBox.Width = 104 * s;
+                CoverBox.Height = 104 * s;
+                CoverBox.HorizontalAlignment = HorizontalAlignment.Left;
+                CoverBox.VerticalAlignment = VerticalAlignment.Top;
+                CoverBox.Margin = new Thickness(0, 0, 0, 10 * s);
+                Grid.SetColumn(CoverBox, 0);
+                Grid.SetRow(CoverBox, 0);
+
+                Grid.SetColumn(MusicText, 0);
+                Grid.SetRow(MusicText, 1);
+                MusicText.Margin = new Thickness(0);
+                MusicText.Width = double.NaN;
+                MusicText.VerticalAlignment = VerticalAlignment.Top;
+
+                MusicBlock.Margin = new Thickness(0, 16 * s, 0, 0);
+            }
+            else
+            {
+                MusicBlock.RowDefinitions.Clear();
+                MusicBlock.ColumnDefinitions.Clear();
+                MusicBlock.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                MusicBlock.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                CoverBox.Width = 54 * s;
+                CoverBox.Height = 54 * s;
+                CoverBox.HorizontalAlignment = HorizontalAlignment.Left;
+                CoverBox.VerticalAlignment = VerticalAlignment.Center;
+                CoverBox.Margin = new Thickness(0);
+                Grid.SetColumn(CoverBox, 0);
+                Grid.SetRow(CoverBox, 0);
+
+                Grid.SetColumn(MusicText, 1);
+                Grid.SetRow(MusicText, 0);
+                MusicText.Margin = new Thickness(_s.HudShowCover ? 16 * s : 0, 0, 0, 0);
+                MusicText.Width = double.NaN;
+                MusicText.VerticalAlignment = VerticalAlignment.Center;
+
+                MusicBlock.Margin = new Thickness(0, 2 * s, 0, 0);
+            }
         }
 
         /// <summary>隔离带配色：整条带的纸色 + 发丝线（壁纸明暗无关）</summary>
