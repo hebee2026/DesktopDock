@@ -375,10 +375,10 @@
         <Border x:Name="BandProgressTrack" Grid.ColumnSpan="5" VerticalAlignment="Top" Height="1"
                 Background="#221A1C18" IsHitTestVisible="False" />
 
-        <Border Grid.Column="1" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
-        <Border Grid.Column="2" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
-        <Border Grid.Column="3" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
-        <Border Grid.Column="4" Width="1" Background="#261A1C18" HorizontalAlignment="Left" Margin="0,30,0,30" />
+        <Border Grid.Column="1" Width="2" Background="#3A1A1C18" HorizontalAlignment="Left" Margin="0,24,0,24" />
+        <Border Grid.Column="2" Width="2" Background="#3A1A1C18" HorizontalAlignment="Left" Margin="0,24,0,24" />
+        <Border Grid.Column="3" Width="2" Background="#3A1A1C18" HorizontalAlignment="Left" Margin="0,24,0,24" />
+        <Border Grid.Column="4" Width="2" Background="#3A1A1C18" HorizontalAlignment="Left" Margin="0,24,0,24" />
 
         <StackPanel x:Name="CellPlayer" Grid.Column="0" Margin="56,0,36,0" VerticalAlignment="Center" />
         <StackPanel x:Name="CellList" Grid.Column="1" Width="260" Margin="26,0,26,0" VerticalAlignment="Center" ClipToBounds="True" />
