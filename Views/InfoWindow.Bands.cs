@@ -176,21 +176,6 @@ namespace DesktopDock.Views
             searchRow.Children.Add(_songSearchBtn);
             searchRow.Children.Add(_songRefreshBtn);
 
-            _coverBtn = new Button
-            {
-                Style = TryFindResource("BandTextButton") as Style,
-                Content = "封面",
-                Width = 44 * s0,
-                Height = 24 * s0,
-                FontSize = 8.5 * s0,
-                Margin = new Thickness(6 * s0, 0, 0, 0)
-            };
-            _coverBtn.Click += (a, b) => ToggleCoverMode();
-
-            _coverMode = _s.HudCoverMode;
-            _coverBtn.Content = _coverMode ? "封面开" : "封面";
-            searchRow.Children.Add(_coverBtn);
-
             CellPlayer.Children.Clear();
             CellPlayer.Children.Add(searchRow);
             CellPlayer.Children.Add(SectionHeader("NOW PLAYING", "正在播放", 1));
@@ -910,7 +895,7 @@ namespace DesktopDock.Views
                 cell.MouseLeftButtonUp += (a, b) =>
                 {
                     b.Handled = true;
-                    DiskCardWindow.Toggle();
+                    HardwarePanelWindow.ShowPage(2);
                 };
             }
             else
