@@ -1045,10 +1045,8 @@ namespace DesktopDock.Views
 
             if (_bandLyricHint != null)
             {
-                // 播放中但没有歌词 → 提示纯音乐；未播放 → 暂无歌词
-                string hint = _playing
-                    ? "此歌曲为纯音乐"
-                    : TrackText("NO LYRICS") + "  暂无歌词";
+                // 本地没有 lrc：统一显示暂无歌词（不再武断说成纯音乐）
+                string hint = TrackText("NO LYRICS") + "  暂无歌词";
                 if (_bandLyricHint.Text != hint) _bandLyricHint.Text = hint;
 
                 _bandLyricHint.Visibility = string.IsNullOrWhiteSpace(LyricCur.Text)
@@ -1667,7 +1665,7 @@ namespace DesktopDock.Views
             if (_bandLyricHint != null)
             {
                 _bandLyricHint.FontSize = 8 * s;
-                _bandLyricHint.Text = _playing ? "此歌曲为纯音乐" : TrackText("NO LYRICS") + "  暂无歌词";
+                _bandLyricHint.Text = TrackText("NO LYRICS") + "  暂无歌词";
             }
 
             // 时钟
