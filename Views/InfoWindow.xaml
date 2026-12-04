@@ -359,8 +359,8 @@
               Visibility="Collapsed" />
       <Border x:Name="BottomBandGrid" VerticalAlignment="Bottom" Height="300" IsHitTestVisible="False"
               Background="{StaticResource BandGridBrush}" Visibility="Collapsed" />
-      <Border x:Name="BottomBandLine" VerticalAlignment="Bottom" Height="3" Margin="0,0,0,300"
-              Background="#3D1A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
+      <Border x:Name="BottomBandLine" VerticalAlignment="Bottom" Height="6" Margin="0,0,0,300"
+              Background="#331A1C18" IsHitTestVisible="False" Visibility="Collapsed" />
 
       <Grid x:Name="BandGrid" VerticalAlignment="Bottom" Height="300" Visibility="Collapsed">
         <Grid.ColumnDefinitions>
