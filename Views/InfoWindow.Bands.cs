@@ -186,6 +186,9 @@ namespace DesktopDock.Views
                 Margin = new Thickness(6 * s0, 0, 0, 0)
             };
             _coverBtn.Click += (a, b) => ToggleCoverMode();
+
+            _coverMode = _s.HudCoverMode;
+            _coverBtn.Content = _coverMode ? "封面开" : "封面";
             searchRow.Children.Add(_coverBtn);
 
             CellPlayer.Children.Clear();
@@ -908,6 +911,16 @@ namespace DesktopDock.Views
                 {
                     b.Handled = true;
                     DiskCardWindow.Toggle();
+                };
+            }
+            else
+            {
+                cell.Cursor = Cursors.Hand;
+                cell.ToolTip = "硬件详情";
+                cell.MouseLeftButtonUp += (a, b) =>
+                {
+                    b.Handled = true;
+                    HardwarePanelWindow.Toggle();
                 };
             }
 
@@ -1709,6 +1722,7 @@ namespace DesktopDock.Views
         private void ToggleCoverMode()
         {
             _coverMode = !_coverMode;
+            _s.HudCoverMode = _coverMode;
             if (_coverBtn != null)
             {
                 _coverBtn.Content = _coverMode ? "封面开" : "封面";
@@ -1729,8 +1743,8 @@ namespace DesktopDock.Views
                 MusicBlock.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
                 CoverBox.Visibility = Visibility.Visible;
-                CoverBox.Width = 104 * s;
-                CoverBox.Height = 104 * s;
+                CoverBox.Width = 96 * s;
+                CoverBox.Height = 96 * s;
                 CoverBox.HorizontalAlignment = HorizontalAlignment.Left;
                 CoverBox.VerticalAlignment = VerticalAlignment.Top;
                 CoverBox.Margin = new Thickness(0, 0, 0, 10 * s);

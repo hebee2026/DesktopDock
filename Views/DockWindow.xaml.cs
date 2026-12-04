@@ -60,6 +60,19 @@ namespace DesktopDock.Views
         private DateTime _lastWeatherFetch = DateTime.MinValue;
         private WeatherInfo _weatherInfo;
         private ScreenInfo _mon = ScreenInfo.Primary;
+        /// <summary>底栏：系统盘剩余容量</summary>
+        private void UpdateDiskFree()
+        {
+            try
+            {
+                string root = Path.GetPathRoot(Environment.SystemDirectory);
+                var d = new DriveInfo(root);
+                if (!d.IsReady) return;
+                DiskFreeText.Text = d.Name.TrimEnd('\\') + "  "
+                    + (d.AvailableFreeSpace / 1073741824.0).ToString("0") + " GB 可用";
+            }
+            catch { }
+        }
         /// <summary>每个分类标题 → 它下面包含的磁贴（搜索过滤时用来隐藏空分类）</summary>
         private readonly Dictionary<Border, List<ShortcutTile>> _sections =
             new Dictionary<Border, List<ShortcutTile>>();
@@ -77,6 +90,7 @@ namespace DesktopDock.Views
         {
             InitializeComponent();
             _s = settings;
+            UpdateDiskFree();
 
             // 允许把文件从资源管理器拖进来（默认复制，按住 Shift 是移动）
             AllowDrop = true;

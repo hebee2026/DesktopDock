@@ -223,6 +223,11 @@ namespace DesktopDock.Models
 
         /// <summary>是否显示专辑封面</summary>
         public bool HudShowCover { get => _hudShowCover; set => Set(ref _hudShowCover, value); }
+
+        private bool _hudCoverMode = false;
+
+        /// <summary>封面模式：封面放在歌名上方（持久化）</summary>
+        public bool HudCoverMode { get => _hudCoverMode; set => Set(ref _hudCoverMode, value); }
         private bool _hudShowTranslation = true;
 
         /// <summary>双语歌词时，在当前句下面显示译文</summary>
