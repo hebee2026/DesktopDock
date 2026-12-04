@@ -105,6 +105,24 @@ namespace DesktopDock.Views
         private readonly long _netSpeed;
         private readonly string _netIpText;
 
+        /// <summary>从顶带指标格打开，并直接切到对应页（0 CPU / 1 内存 / 4 GPU）</summary>
+        public static void ShowPage(int index)
+        {
+            if (_instance == null) _instance = new HardwarePanelWindow();
+
+            if (!_instance.IsVisible)
+            {
+                _instance.Refresh();
+                _instance.Show();
+                TopmostFix.Apply(_instance);
+                _instance.Activate();
+                _instance.AnimateIn();
+                _instance._timer.Start();
+            }
+
+            _instance.SelectItem(Math.Max(0, Math.Min(ItemTitles.Length - 1, index)));
+            _instance.Refresh();
+        }
         public static void Toggle()
         {
             if (_instance == null) _instance = new HardwarePanelWindow();

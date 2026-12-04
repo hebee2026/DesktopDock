@@ -1200,6 +1200,71 @@ namespace DesktopDock.Views
             SetBrowseMode(false);
         }
 
+        /// <summary>硬盘模式：把右栏切换成磁盘列表，点盘符用内置浏览打开</summary>
+        private void ShowDrives()
+        {
+            try
+            {
+                _folderPath = null;
+                _folderRoot = null;
+
+                FolderTitle.Text = "此电脑";
+                FolderPathText.Text = "磁盘";
+                FolderPanel.Children.Clear();
+                _folderTiles.Clear();
+
+                FontFamily font = ResolveFont(_s.FontFamilyName);
+                double tileWidth = ComputeTileWidth(FolderPanel);
+                int iconSize = (int)Math.Max(32, _s.ShortcutIconSize);
+
+                var drives = new List<DriveInfo>();
+                foreach (DriveInfo d in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (!d.IsReady) continue;
+                        if (d.DriveType != DriveType.Fixed && d.DriveType != DriveType.Removable) continue;
+                        drives.Add(d);
+                    }
+                    catch { }
+                }
+
+                foreach (DriveInfo d in drives)
+                {
+                    string label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "本地磁盘" : d.VolumeLabel;
+                    var item = new ShortcutItem
+                    {
+                        DisplayName = d.Name.TrimEnd('\\') + "  " + label,
+                        Path = d.RootDirectory.FullName,
+                        IsFolder = true
+                    };
+
+                    var tile = new ShortcutTile(item, tileWidth, _s.ShortcutIconSize, _s.ShortcutNameFontSize, font);
+                    string root = item.Path;
+                    tile.Activated += (s, e) => ShowFolder(root);
+                    item.Tile = tile;
+                    AttachTileMenu(tile);
+                    _folderTiles.Add(tile);
+                    FolderPanel.Children.Add(tile);
+
+                    IconLoader.GetAsync(root, iconSize, bitmap =>
+                    {
+                        item.Icon = bitmap;
+                        tile.SetIcon(bitmap);
+                    });
+                }
+
+                FolderEmpty.Visibility = drives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                FolderStatus.Text = drives.Count + " 个磁盘";
+                SetBrowseMode(true);
+                FolderScroll.ScrollToTop();
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("硬盘模式失败: " + ex.Message);
+            }
+        }
+
         /// <summary>文件夹浏览时把主列表整块收起来，避免两层内容叠在一起</summary>
         private void SetBrowseMode(bool browsing)
         {
@@ -1440,6 +1505,7 @@ namespace DesktopDock.Views
             menu.Items.Add(Make("新建文件夹", NewFolderOnDesktop));
             menu.Items.Add(new Separator());
             menu.Items.Add(Make("打开桌面文件夹", OpenDesktopFolder));
+            menu.Items.Add(Make("硬盘模式", ShowDrives));
 
             var hideIcons = new MenuItem { Header = "隐藏桌面图标", IsCheckable = true, IsChecked = _s.HideDesktopIcons };
             hideIcons.Click += (s, e) =>

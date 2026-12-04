@@ -920,7 +920,7 @@ namespace DesktopDock.Views
                 cell.MouseLeftButtonUp += (a, b) =>
                 {
                     b.Handled = true;
-                    HardwarePanelWindow.Toggle();
+                    HardwarePanelWindow.ShowPage(label == "RAM" ? 1 : (label == "CPU" ? 0 : 4));
                 };
             }
 
