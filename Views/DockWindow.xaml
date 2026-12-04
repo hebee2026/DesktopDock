@@ -143,7 +143,9 @@
                             <TextBlock x:Name="DiskFreeText" VerticalAlignment="Center" FontSize="10"
                                        Foreground="#59FFFFFF" Margin="0,0,10,0" />
                             <TextBlock x:Name="DiskModeLink" Text="硬盘" VerticalAlignment="Center" FontSize="10"
-                                       Foreground="#B3FFFFFF" Margin="0,0,10,0" Cursor="Hand" ToolTip="硬盘模式" />
+                                       Foreground="#B3FFFFFF" Margin="0,0,8,0" Cursor="Hand" ToolTip="硬盘性能（硬件详情）" />
+                            <TextBlock x:Name="DiskBrowseLink" Text="浏览" VerticalAlignment="Center" FontSize="10"
+                                       Foreground="#B3FFFFFF" Margin="0,0,10,0" Cursor="Hand" ToolTip="打开磁盘列表" />
                             <Button x:Name="TransitBtn" Style="{StaticResource IconButton}" Width="26" Height="26"
                                     Content="&#xE7C3;" ToolTip="临时中转站" Click="TransitBtn_Click"
                                     Visibility="Collapsed" />

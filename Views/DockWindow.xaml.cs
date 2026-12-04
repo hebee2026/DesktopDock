@@ -97,6 +97,7 @@ namespace DesktopDock.Views
             _s = settings;
             UpdateDiskFree();
             DiskModeLink.MouseLeftButtonUp += (s, e) => HardwarePanelWindow.ShowPage(2);
+            DiskBrowseLink.MouseLeftButtonUp += (s, e) => ShowDrives();
             DiskBarTrack.SizeChanged += (s, e) => UpdateDiskFree();
 
             // 允许把文件从资源管理器拖进来（默认复制，按住 Shift 是移动）
