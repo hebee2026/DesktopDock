@@ -55,11 +55,40 @@ namespace DesktopDock.Services
         public string CurrentPath => HasTrack ? Tracks[Index] : "";
 
         /// <summary>文件名里带「歌手 - 歌名」就拆开，否则整段当歌名</summary>
+        private string _tagPath;
+        private string _tagTitle;
+        private string _tagArtist;
+
+        private void EnsureTags()
+        {
+            string path = CurrentPath;
+            if (string.Equals(path, _tagPath, StringComparison.OrdinalIgnoreCase)) return;
+
+            _tagPath = path;
+            _tagTitle = null;
+            _tagArtist = null;
+            if (string.IsNullOrEmpty(path)) return;
+
+            try
+            {
+                using (var file = TagLib.File.Create(path))
+                {
+                    _tagTitle = file.Tag.Title;
+                    _tagArtist = file.Tag.FirstPerformer;
+                    if (string.IsNullOrWhiteSpace(_tagArtist))
+                        _tagArtist = file.Tag.FirstAlbumArtist;
+                }
+            }
+            catch { }
+        }
+
         public string Title
         {
             get
             {
                 if (!HasTrack) return "";
+                EnsureTags();
+                if (!string.IsNullOrWhiteSpace(_tagTitle)) return _tagTitle.Trim();
                 var (_, title) = SplitName(Path.GetFileNameWithoutExtension(Tracks[Index]));
                 return title;
             }
@@ -70,6 +99,8 @@ namespace DesktopDock.Services
             get
             {
                 if (!HasTrack) return "";
+                EnsureTags();
+                if (!string.IsNullOrWhiteSpace(_tagArtist)) return _tagArtist.Trim();
                 var (artist, _) = SplitName(Path.GetFileNameWithoutExtension(Tracks[Index]));
                 return artist;
             }
