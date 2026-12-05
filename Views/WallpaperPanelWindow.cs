@@ -44,8 +44,8 @@ namespace DesktopDock.Views
             _mirrorDir = mirrorDir;
 
             Title = "壁纸控制 WALLPAPER";
-            Width = 780;
-            Height = 920;
+            Width = 760;
+            Height = 900;
             MinWidth = 520;
             MinHeight = 560;
             WindowStyle = WindowStyle.None;
@@ -160,8 +160,8 @@ namespace DesktopDock.Views
             double screenW = GetSystemMetrics(0) / dpi;
             double screenH = GetSystemMetrics(1) / dpi;
 
-            Width = Math.Min(780, screenW - 80);
-            Height = Math.Min(920, screenH - 80);
+            Width = Math.Min(760, screenW - 80);
+            Height = Math.Min(900, screenH - 80);
             Left = Math.Max(0, (screenW - Width) / 2);
             Top = Math.Max(0, (screenH - Height) / 2);
         }
@@ -197,6 +197,16 @@ namespace DesktopDock.Views
                 await _web.EnsureCoreWebView2Async(env);
                 _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
                 _web.CoreWebView2.Settings.IsStatusBarEnabled = false;
+                _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
+
+                // 面板用 all:unset 清掉了按钮行高，中文字在 WebView2 里会被切掉半截；
+                // 这里只补行高与列表间距，不改它的逻辑和配色。
+                await _web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+                    "window.addEventListener('DOMContentLoaded',function(){" +
+                    "var s=document.createElement('style');" +
+                    "s.textContent='button,label.file{line-height:1.5 !important;padding-top:7px !important;padding-bottom:7px !important;} .list{gap:5px !important;}';" +
+                    "document.head.appendChild(s);});");
+
                 _web.Source = new Uri("http://127.0.0.1:" + Port + "/panel");
                 _status.Text = "已连接 · 左边动画 / 右边表情，点一下立刻切换";
             }
