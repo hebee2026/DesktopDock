@@ -60,6 +60,28 @@ namespace DesktopDock.Views
         private DateTime _lastWeatherFetch = DateTime.MinValue;
         private WeatherInfo _weatherInfo;
         private ScreenInfo _mon = ScreenInfo.Primary;
+        /// <summary>壁纸控制面板：找不到配置就走已知的 local_mirror 目录</summary>
+        private string ResolveMirrorDir()
+        {
+            if (!string.IsNullOrWhiteSpace(_s.WallpaperMirrorDir) && Directory.Exists(_s.WallpaperMirrorDir))
+                return _s.WallpaperMirrorDir;
+
+            string fallback = @"C:\Users\HEF\Desktop\下载\ai02\01_在用\warfarin_extract\local_mirror";
+            return Directory.Exists(fallback) ? fallback : "";
+        }
+
+        private void OpenWallpaperPanel()
+        {
+            string dir = ResolveMirrorDir();
+            if (string.IsNullOrEmpty(dir))
+            {
+                StatusText.Text = "未找到壁纸目录：请在设置里填写 local_mirror 路径";
+                return;
+            }
+            WallpaperPanelWindow.Toggle(dir);
+        }
+
+        private void WallpaperBtn_Click(object sender, RoutedEventArgs e) => OpenWallpaperPanel();
         /// <summary>底栏：系统盘剩余容量</summary>
         private void UpdateDiskFree()
         {
@@ -1515,6 +1537,7 @@ namespace DesktopDock.Views
             menu.Items.Add(new Separator());
             menu.Items.Add(Make("打开桌面文件夹", OpenDesktopFolder));
             menu.Items.Add(Make("硬盘模式", ShowDrives));
+            menu.Items.Add(Make("壁纸面板", OpenWallpaperPanel));
 
             var hideIcons = new MenuItem { Header = "隐藏桌面图标", IsCheckable = true, IsChecked = _s.HideDesktopIcons };
             hideIcons.Click += (s, e) =>

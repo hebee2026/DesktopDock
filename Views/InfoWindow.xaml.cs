@@ -982,11 +982,42 @@ namespace DesktopDock.Views
                     // 可能是刚下载的新歌，缓存里还没有 → 强制重建后重试一次
                     hit = FindLrc(GetLyricIndex(true), title, artist);
                 }
+
+                // 本地还是没有：先看在线缓存，没有再联网搜
+                if (hit == null && _s.HudOnlineLyrics)
+                {
+                    hit = OnlineLyrics.Cached(title, artist);
+                    if (hit == null) _ = FetchOnlineLyricsAsync(title, artist);
+                }
                 if (hit != null) { ParseLrc(hit); SettingsStore.Log("歌词已解析 行数=" + _lyrics.Count + " 文件=" + hit); }
             }
             catch { }
         }
 
+        /// <summary>后台联网取歌词，成功后直接喂给歌词解析</summary>
+        private async System.Threading.Tasks.Task FetchOnlineLyricsAsync(string title, string artist)
+        {
+            try
+            {
+                string path = await OnlineLyrics.FetchAsync(title, artist).ConfigureAwait(false);
+                if (string.IsNullOrEmpty(path)) return;
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!string.Equals(_lyricTitle, title, StringComparison.Ordinal)) return;
+                    try
+                    {
+                        ParseLrc(path);
+                        SettingsStore.Log("在线歌词已加载: " + path);
+                    }
+                    catch (Exception ex) { SettingsStore.Log("在线歌词解析失败: " + ex.Message); }
+                }));
+            }
+            catch (Exception ex)
+            {
+                SettingsStore.Log("在线歌词失败: " + ex.Message);
+            }
+        }
         /// <summary>在索引里找这首歌的 lrc；找不到返回 null</summary>
         private string FindLrc(System.Collections.Generic.Dictionary<string, string> index,
                                       string title, string artist)
@@ -1062,6 +1093,7 @@ namespace DesktopDock.Views
 
             string music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
             if (System.IO.Directory.Exists(music)) roots.Add(music);
+            try { roots.Add(OnlineLyrics.CacheDir); } catch { }
 
             foreach (string root in roots)
             {

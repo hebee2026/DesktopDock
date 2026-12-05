@@ -228,6 +228,16 @@ namespace DesktopDock.Models
 
         /// <summary>封面模式：封面放在歌名上方（持久化）</summary>
         public bool HudCoverMode { get => _hudCoverMode; set => Set(ref _hudCoverMode, value); }
+
+        private string _wallpaperMirrorDir = "";
+
+        /// <summary>壁纸控制面板（local_mirror）所在目录</summary>
+        public string WallpaperMirrorDir { get => _wallpaperMirrorDir; set => Set(ref _wallpaperMirrorDir, value); }
+
+        private bool _hudOnlineLyrics = true;
+
+        /// <summary>本地没有 lrc 时联网搜歌词</summary>
+        public bool HudOnlineLyrics { get => _hudOnlineLyrics; set => Set(ref _hudOnlineLyrics, value); }
         private bool _hudShowTranslation = true;
 
         /// <summary>双语歌词时，在当前句下面显示译文</summary>

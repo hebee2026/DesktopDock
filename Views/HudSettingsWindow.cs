@@ -22,6 +22,7 @@ namespace DesktopDock.Views
         private readonly ComboBox _font = new ComboBox();
         private readonly CheckBox _custom = new CheckBox { Content = "自定义颜色（关掉 = 跟随壁纸明暗自动配色）" };
         private readonly CheckBox _showCover = new CheckBox { Content = "显示专辑封面" };
+        private readonly CheckBox _onlineLyrics = new CheckBox { Content = "联网获取歌词" };
         private readonly CheckBox _showTrans = new CheckBox { Content = "显示歌词译文（双语歌词时）" };
         private readonly TextBox _text = new TextBox();
         private readonly TextBox _sub = new TextBox();
@@ -164,6 +165,7 @@ namespace DesktopDock.Views
 
             _custom.IsChecked = _s.HudCustomColors;
             _showCover.IsChecked = _s.HudShowCover;
+            _onlineLyrics.IsChecked = _s.HudOnlineLyrics;
             _showTrans.IsChecked = _s.HudShowTranslation;
             _text.Text = _s.HudTextColor;
             _sub.Text = _s.HudSubColor;
@@ -240,6 +242,7 @@ namespace DesktopDock.Views
 
             _custom.Click += (s, e) => { if (!_loading) _s.HudCustomColors = _custom.IsChecked == true; };
             _showCover.Click += (s, e) => { if (!_loading) _s.HudShowCover = _showCover.IsChecked == true; };
+            _onlineLyrics.Click += (s, e) => { if (!_loading) _s.HudOnlineLyrics = _onlineLyrics.IsChecked == true; };
             _showTrans.Click += (s, e) => { if (!_loading) _s.HudShowTranslation = _showTrans.IsChecked == true; };
 
             _text.TextChanged += (s, e) => { if (!_loading) { AutoCustom(); _s.HudTextColor = _text.Text; } };

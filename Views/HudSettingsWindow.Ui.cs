@@ -236,6 +236,7 @@ namespace DesktopDock.Views
             Section(panel, null,
                 SwitchRow("自定义颜色（关掉 = 跟随壁纸明暗自动配色）", _custom),
                 SwitchRow("显示专辑封面", _showCover),
+                SwitchRow("联网获取歌词（本地没有 lrc 时）", _onlineLyrics),
                 SwitchRow("显示歌词译文（双语歌词时）", _showTrans),
                 ColorRow("主文字", _text),
                 ColorRow("次文字", _sub),

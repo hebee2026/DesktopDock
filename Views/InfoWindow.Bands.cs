@@ -70,6 +70,7 @@ namespace DesktopDock.Views
         private string _bandFilter = "";
         private Button _songSearchBtn;
         private Button _coverBtn;
+        private Button _wallpaperBtn;
         private bool _coverMode;
         private Button _songRefreshBtn;
 
@@ -175,6 +176,19 @@ namespace DesktopDock.Views
 
             searchRow.Children.Add(_songSearchBtn);
             searchRow.Children.Add(_songRefreshBtn);
+
+            _wallpaperBtn = new Button
+            {
+                Style = TryFindResource("BandTextButton") as Style,
+                Content = "壁纸",
+                Width = 44 * s0,
+                Height = 24 * s0,
+                FontSize = 8.5 * s0,
+                Margin = new Thickness(6 * s0, 0, 0, 0),
+                ToolTip = "壁纸动画控制"
+            };
+            _wallpaperBtn.Click += (a, b) => OpenWallpaperPanel();
+            searchRow.Children.Add(_wallpaperBtn);
 
             CellPlayer.Children.Clear();
             CellPlayer.Children.Add(searchRow);
@@ -1701,6 +1715,18 @@ namespace DesktopDock.Views
             ApplyCoverLayout(s);
         }
 
+        /// <summary>打开壁纸控制面板（local_mirror /panel）</summary>
+        private void OpenWallpaperPanel()
+        {
+            string dir = _s.WallpaperMirrorDir;
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+            {
+                string fallback = @"C:\Users\HEF\Desktop\下载\ai02\01_在用\warfarin_extract\local_mirror";
+                dir = Directory.Exists(fallback) ? fallback : null;
+            }
+            if (dir == null) return;
+            WallpaperPanelWindow.Toggle(dir);
+        }
         /// <summary>切换「封面模式」：封面移到歌名上方，播放器整体下沉</summary>
         private void ToggleCoverMode()
         {
