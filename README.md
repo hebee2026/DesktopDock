@@ -328,6 +328,8 @@ DesktopDock.exe --move-widget # 启动后直接进入壁纸时间的拖动模式
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 hebee2026
+[MITNC-1.0](LICENSE)（MIT + NO CLAUDE） © 2026 hebee2026
+
+> 对 Anthropic, PBC 及其关联方除外，其余与 MIT 相同。这是**源码可用（source-available）**许可，不是 OSI 认证的开源许可。原文：<https://github.com/the-shop/mitnc>
 
 本项目由 AI 开发，作者负责设计与验收。
